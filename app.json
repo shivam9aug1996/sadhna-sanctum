@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Sadhana Sanctum",
+    "slug": "sadhana-sanctum",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "sadhana-sanctum",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0D0806",
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "name": "Sadhana Sanctum — Naam Jap",
+      "shortName": "Naam Jap",
+      "themeColor": "#0D0806",
+      "backgroundColor": "#0D0806"
+    },
+    "plugins": [
+      "expo-router"
+    ]
+  }
+}
