@@ -7,7 +7,7 @@
     "web": "expo start --web",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "build": "expo export --platform web"
+    "build": "node scripts/build-static.mjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "~4.0.0",
