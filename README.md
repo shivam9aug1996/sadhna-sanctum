@@ -11,6 +11,10 @@ npm run dev
 
 Open `http://localhost:3000` in your browser.
 
+## Deploy (Vercel)
+
+This project is **Next.js only** (not Expo). In the Vercel project settings, use **Framework Preset: Next.js** and leave the build command as `npm run build` (or remove any custom `npx expo export` command from an older setup). The repo includes `vercel.json` to pin the correct framework.
+
 ## Included Features
 - **Phase 1 — Tactile Mala (`माला`)**: Procedural Panchamukhi Rudraksha beads (and Tulsi, Chandan, Rakta Chandan, Sphatik, Kamal Gatta) with woven white *Brahma Granthi* knots, rotating 108-step Sri Yantra mandala, and 108th Sumeru temple bell finale.
 - **Phase 2 — Voice (`वाचिक`) & Breath (`प्राण`)**: Hands-free microphone cadence/amplitude detection (with offline Simulate button) and an 8-second expanding lotus breath guide.
