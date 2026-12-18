@@ -1,0 +1,407 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { Bell, BellOff, Edit3, X } from "lucide-react";
+import { DEITY_LIST, DEITY_THEMES, MALA_MATERIALS } from "@/lib/deities.config";
+import type { DailyRecord, DeityThemeConfig, MalaMaterial, PracticeModeId } from "@/lib/types";
+import { triggerBeadFeedback, triggerRoundCompleteFeedback } from "@/lib/audio";
+import { SACRED_CHIPS, transliteratePhonetic } from "@/lib/transliterate";
+import { SanctumBackground } from "@/components/SanctumBackground";
+import { MalaMode } from "@/components/modes/MalaMode";
+import { VoiceMode } from "@/components/modes/VoiceMode";
+import { BreathMode } from "@/components/modes/BreathMode";
+import { WriteMode } from "@/components/modes/WriteMode";
+
+const STORAGE_KEY = "sadhana_sanctum_nextjs_v1";
+
+interface SavedData {
+  lifetimeBeads: number;
+  lifetimeMalas: number;
+  historyByDate: Record<string, DailyRecord>;
+}
+
+const getTodayKey = () => new Date().toISOString().slice(0, 10);
+
+export default function SanctuaryPage() {
+  const [deityId, setDeityId] = useState("shiv");
+  const [material, setMaterial] = useState<MalaMaterial>("rudraksha");
+  const [mode, setMode] = useState<PracticeModeId>("tap-bead");
+  const [mantraHi, setMantraHi] = useState("ॐ नमः शिवाय");
+  const [mantraEn, setMantraEn] = useState("Om Namah Shivaya");
+  const [targetPerRound, setTargetPerRound] = useState(108);
+  const [currentBead, setCurrentBead] = useState(0);
+  const [sessionMalas, setSessionMalas] = useState(0);
+  const [roundDone, setRoundDone] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+
+  const [sankalpaOpen, setSankalpaOpen] = useState(false);
+  const [recordOpen, setRecordOpen] = useState(false);
+
+  const [lifetimeBeads, setLifetimeBeads] = useState(0);
+  const [lifetimeMalas, setLifetimeMalas] = useState(0);
+  const [historyByDate, setHistoryByDate] = useState<Record<string, DailyRecord>>({});
+
+  // Sankalpa form state
+  const [enDraft, setEnDraft] = useState(mantraEn);
+  const [hiDraft, setHiDraft] = useState(mantraHi);
+
+  const theme: DeityThemeConfig = DEITY_THEMES[deityId] || DEITY_THEMES.shiv;
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as SavedData;
+        setLifetimeBeads(parsed.lifetimeBeads || 0);
+        setLifetimeMalas(parsed.lifetimeMalas || 0);
+        setHistoryByDate(parsed.historyByDate || {});
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    try {
+      const payload: SavedData = { lifetimeBeads, lifetimeMalas, historyByDate };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch {}
+  }, [lifetimeBeads, lifetimeMalas, historyByDate]);
+
+  const handleIncrement = useCallback(() => {
+    const today = getTodayKey();
+    const key = mantraHi || mantraEn;
+    const willComplete = currentBead + 1 >= targetPerRound;
+
+    setLifetimeBeads((prev) => prev + 1);
+    setHistoryByDate((prev) => {
+      const existing = prev[today] || { date: today, totalBeads: 0, completedMalas: 0, byMantra: {} };
+      return {
+        ...prev,
+        [today]: {
+          ...existing,
+          totalBeads: existing.totalBeads + 1,
+          completedMalas: existing.completedMalas + (willComplete ? 1 : 0),
+          byMantra: { ...existing.byMantra, [key]: (existing.byMantra[key] || 0) + 1 },
+        },
+      };
+    });
+
+    if (willComplete) {
+      setCurrentBead(0);
+      setSessionMalas((m) => m + 1);
+      setLifetimeMalas((m) => m + 1);
+      setRoundDone(true);
+      triggerRoundCompleteFeedback(soundEnabled);
+    } else {
+      setCurrentBead((b) => b + 1);
+      triggerBeadFeedback(soundEnabled);
+    }
+  }, [currentBead, mantraEn, mantraHi, soundEnabled, targetPerRound]);
+
+  const selectDeity = (id: string) => {
+    const d = DEITY_THEMES[id];
+    setDeityId(d.id);
+    setMaterial(d.defaultMaterial);
+    setMantraHi(d.defaultMantraHi);
+    setMantraEn(d.defaultMantraEn);
+    setTargetPerRound(d.defaultTarget);
+    setCurrentBead(0);
+  };
+
+  const todayStats = historyByDate[getTodayKey()];
+  const mantraTotals: Record<string, number> = {};
+  Object.values(historyByDate).forEach((day) => {
+    Object.entries(day.byMantra).forEach(([m, count]) => {
+      mantraTotals[m] = (mantraTotals[m] || 0) + count;
+    });
+  });
+
+  return (
+    <main
+      className="relative w-full h-full flex flex-col justify-between transition-colors duration-700"
+      style={{
+        background: `linear-gradient(180deg, ${theme.palette.bgTop} 0%, ${theme.palette.bgBottom} 100%)`,
+      }}
+    >
+      <SanctumBackground theme={theme} currentBead={currentBead} targetPerRound={targetPerRound} />
+
+      {/* Top Header */}
+      <header className="relative z-10 flex items-center justify-between px-4 pt-4 gap-2">
+        <button
+          onClick={() => setRecordOpen(true)}
+          className="w-10 h-10 rounded-full border bg-black/35 flex items-center justify-center text-lg"
+          style={{ borderColor: theme.palette.mandalaStroke }}
+          title="Sadhana Record"
+        >
+          🪷
+        </button>
+
+        <button
+          onClick={() => {
+            setEnDraft(mantraEn);
+            setHiDraft(mantraHi);
+            setSankalpaOpen(true);
+          }}
+          className="flex-1 px-4 py-2 rounded-full border bg-black/40 flex flex-col items-center min-w-0"
+          style={{ borderColor: theme.palette.mandalaStroke }}
+        >
+          <span className="text-base font-bold truncate max-w-full" style={{ color: theme.palette.textPrimary }}>
+            {mantraHi}
+          </span>
+          <span className="text-[11px] flex items-center gap-1 truncate" style={{ color: theme.palette.textMuted }}>
+            {mantraEn} <Edit3 size={10} />
+          </span>
+        </button>
+
+        <button
+          onClick={() => setSoundEnabled((s) => !s)}
+          className="w-10 h-10 rounded-full border bg-black/35 flex items-center justify-center"
+          style={{ borderColor: theme.palette.mandalaStroke, color: theme.palette.accentGold }}
+          title="Toggle Sound"
+        >
+          {soundEnabled ? <Bell size={18} /> : <BellOff size={18} />}
+        </button>
+      </header>
+
+      {/* Counter Block */}
+      <section className="relative z-10 text-center mt-2">
+        <p className="text-[11px] font-bold tracking-[0.14em]" style={{ color: theme.palette.accentGold }}>
+          MALA {sessionMalas + 1} • LIFETIME {lifetimeBeads.toLocaleString("en-IN")}
+        </p>
+        <div className="flex items-baseline justify-center gap-1.5">
+          <span className="text-[42px] font-light leading-tight" style={{ color: theme.palette.textPrimary }}>
+            {currentBead}
+          </span>
+          <span className="text-lg" style={{ color: theme.palette.textMuted }}>
+            / {targetPerRound}
+          </span>
+        </div>
+      </section>
+
+      {/* Active Mode Stage */}
+      <section className="relative z-10 flex-1 flex items-center justify-center min-h-0">
+        {mode === "tap-bead" && (
+          <MalaMode
+            onIncrement={handleIncrement}
+            material={material}
+            theme={theme}
+            currentBead={currentBead}
+            targetPerRound={targetPerRound}
+          />
+        )}
+        {mode === "vachika-voice" && <VoiceMode onIncrement={handleIncrement} theme={theme} />}
+        {mode === "prana-breath" && <BreathMode onIncrement={handleIncrement} theme={theme} />}
+        {mode === "likhita-ink" && (
+          <WriteMode onIncrement={handleIncrement} theme={theme} mantraHi={mantraHi} />
+        )}
+      </section>
+
+      {/* Bottom Dock */}
+      <footer className="relative z-10 pb-4 flex flex-col gap-2.5">
+        {/* Mode Switcher */}
+        <div
+          className="self-center flex items-center p-1 rounded-full border bg-black/45 gap-1"
+          style={{ borderColor: theme.palette.mandalaStroke }}
+        >
+          {[
+            { id: "tap-bead" as const, label: "माला Mala" },
+            { id: "vachika-voice" as const, label: "वाचिक Voice" },
+            { id: "prana-breath" as const, label: "प्राण Breath" },
+            { id: "likhita-ink" as const, label: "लिखित Write" },
+          ].map((m) => {
+            const active = mode === m.id;
+            return (
+              <button
+                key={m.id}
+                onClick={() => setMode(m.id)}
+                className="px-3 py-1.5 rounded-full text-[11px] font-semibold transition-colors"
+                style={{
+                  backgroundColor: active ? theme.palette.auraGlow : "transparent",
+                  color: active ? theme.palette.accentGold : theme.palette.textMuted,
+                }}
+              >
+                {m.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Deity Presets */}
+        <div className="flex overflow-x-auto no-scrollbar px-4 gap-2">
+          {DEITY_LIST.map((item) => {
+            const active = item.id === deityId;
+            return (
+              <button
+                key={item.id}
+                onClick={() => selectDeity(item.id)}
+                className="shrink-0 px-3.5 py-2 rounded-full border text-xs font-semibold transition-colors"
+                style={{
+                  borderColor: active ? theme.palette.accentGold : "rgba(255,255,255,0.12)",
+                  backgroundColor: active ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.35)",
+                  color: active ? theme.palette.accentGold : theme.palette.textMuted,
+                }}
+              >
+                {item.nameHi} • {item.name}
+              </button>
+            );
+          })}
+        </div>
+      </footer>
+
+      {/* Sankalpa Modal */}
+      {sankalpaOpen && (
+        <div className="absolute inset-0 z-30 bg-black/80 flex items-end">
+          <div className="w-full bg-[#140C09] rounded-t-3xl border-t border-white/15 p-5 flex flex-col gap-3">
+            <div className="flex justify-between items-center">
+              <h2 className="text-lg font-bold" style={{ color: theme.palette.accentGold }}>
+                Sankalpa & Mantra
+              </h2>
+              <button onClick={() => setSankalpaOpen(false)} className="text-white/70">
+                <X size={20} />
+              </button>
+            </div>
+
+            <label className="text-[11px] text-white/60">Type in English (Auto-converts to Hindi)</label>
+            <input
+              value={enDraft}
+              onChange={(e) => {
+                setEnDraft(e.target.value);
+                setHiDraft(transliteratePhonetic(e.target.value));
+              }}
+              className="w-full rounded-xl bg-white/10 px-3.5 py-2.5 text-sm outline-none"
+            />
+
+            <label className="text-[11px] text-white/60">Devanagari Display</label>
+            <input
+              value={hiDraft}
+              onChange={(e) => setHiDraft(e.target.value)}
+              className="w-full rounded-xl bg-white/10 px-3.5 py-2.5 text-base font-bold outline-none"
+            />
+
+            <div className="flex overflow-x-auto no-scrollbar gap-1.5">
+              {SACRED_CHIPS.map((chip) => (
+                <button
+                  key={chip}
+                  onClick={() => setHiDraft((prev) => `${prev} ${chip}`.trim())}
+                  className="shrink-0 px-3 py-1 rounded-full border border-white/15 text-xs bg-white/5"
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex overflow-x-auto no-scrollbar gap-1.5 mt-1">
+              {MALA_MATERIALS.map((mat) => (
+                <button
+                  key={mat.id}
+                  onClick={() => setMaterial(mat.id)}
+                  className="shrink-0 px-3 py-1.5 rounded-full border text-xs"
+                  style={{
+                    borderColor: material === mat.id ? theme.palette.accentGold : "rgba(255,255,255,0.15)",
+                    color: material === mat.id ? theme.palette.accentGold : "#FFF6E8",
+                  }}
+                >
+                  {mat.labelHi}
+                </button>
+              ))}
+            </div>
+
+            <button
+              onClick={() => {
+                setMantraEn(enDraft.trim() || hiDraft.trim());
+                setMantraHi(hiDraft.trim() || enDraft.trim());
+                setSankalpaOpen(false);
+              }}
+              className="w-full py-3 rounded-xl font-bold text-sm mt-2"
+              style={{ backgroundColor: theme.palette.accentGold, color: "#140A04" }}
+            >
+              Apply Sankalpa
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Sadhana Record Modal */}
+      {recordOpen && (
+        <div className="absolute inset-0 z-30 bg-black/80 flex items-end">
+          <div className="w-full bg-[#140C09] rounded-t-3xl border-t border-white/15 p-5 flex flex-col gap-4">
+            <div className="flex justify-between items-center">
+              <h2 className="text-lg font-bold" style={{ color: theme.palette.accentGold }}>
+                Sadhana Record
+              </h2>
+              <button onClick={() => setRecordOpen(false)} className="text-white/70">
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-2xl bg-white/5 p-3.5 text-center">
+                <p className="text-2xl font-bold" style={{ color: theme.palette.accentGold }}>
+                  {lifetimeBeads.toLocaleString("en-IN")}
+                </p>
+                <p className="text-[11px] text-white/60 mt-1">Akhand Lifetime Jap</p>
+              </div>
+              <div className="rounded-2xl bg-white/5 p-3.5 text-center">
+                <p className="text-2xl font-bold text-white">
+                  {todayStats ? todayStats.totalBeads : 0}
+                </p>
+                <p className="text-[11px] text-white/60 mt-1">Today&apos;s Beads</p>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-white/5 p-3 flex items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold">Cloud Sync (Optional)</p>
+                <p className="text-[11px] text-white/55">Connect Google One-Tap to backup across devices.</p>
+              </div>
+              <span
+                className="shrink-0 px-3 py-1.5 rounded-lg border text-[11px] font-bold"
+                style={{ borderColor: theme.palette.accentGold, color: theme.palette.accentGold }}
+              >
+                Google Sync
+              </span>
+            </div>
+
+            <div className="max-h-40 overflow-y-auto flex flex-col gap-2">
+              {Object.entries(mantraTotals).length === 0 ? (
+                <p className="text-xs text-white/45">Begin your first mala to record your sadhana.</p>
+              ) : (
+                Object.entries(mantraTotals).map(([m, total]) => (
+                  <div key={m} className="flex justify-between text-sm border-b border-white/10 pb-2">
+                    <span className="font-semibold">{m}</span>
+                    <span className="font-bold" style={{ color: theme.palette.accentGold }}>
+                      {total.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Round Complete Overlay */}
+      {roundDone && (
+        <div className="absolute inset-0 z-40 bg-black/85 flex items-center justify-center p-6">
+          <div
+            className="w-full max-w-[320px] rounded-3xl border bg-[#160D09] p-6 text-center"
+            style={{ borderColor: theme.palette.accentGold }}
+          >
+            <div className="text-5xl mb-2">🪷</div>
+            <h3 className="text-xl font-bold" style={{ color: theme.palette.accentGold }}>
+              Sumeru Reached • Mala {sessionMalas}
+            </h3>
+            <p className="text-xs text-white/60 mt-1">{targetPerRound} Repetitions Completed</p>
+            <p className="text-2xl font-bold my-4">{mantraHi}</p>
+            <button
+              onClick={() => setRoundDone(false)}
+              className="w-full py-3 rounded-xl font-bold text-sm"
+              style={{ backgroundColor: theme.palette.accentGold, color: "#140A04" }}
+            >
+              Turn Mala & Continue
+            </button>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}

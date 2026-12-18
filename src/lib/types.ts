@@ -1,12 +1,12 @@
 export type MalaMaterial =
-  | 'rudraksha'
-  | 'tulsi'
-  | 'chandan'
-  | 'raktachandan'
-  | 'sphatik'
-  | 'kamalgatta';
+  | "rudraksha"
+  | "tulsi"
+  | "chandan"
+  | "raktachandan"
+  | "sphatik"
+  | "kamalgatta";
 
-export type PracticeModeId = 'tap-bead' | 'vachika-voice' | 'prana-breath' | 'likhita-ink';
+export type PracticeModeId = "tap-bead" | "vachika-voice" | "prana-breath" | "likhita-ink";
 
 export interface DeityThemeConfig {
   id: string;
@@ -33,13 +33,4 @@ export interface DailyRecord {
   totalBeads: number;
   completedMalas: number;
   byMantra: Record<string, number>;
-}
-
-export interface PracticeModeProps {
-  onIncrement: () => void;
-  material: MalaMaterial;
-  theme: DeityThemeConfig;
-  currentBeadInRound: number;
-  targetPerRound: number;
-  isPaused: boolean;
 }

@@ -1,18 +1,20 @@
-# Sadhana Sanctum — Hindu Naam Jap App (Phase 1)
+# Sadhana Sanctum — Next.js App
 
-Web-first Expo Router + TypeScript application designed for Hindu devotional Naam Jap, structured for progressive expansion into Phase 2 (Vachika Voice & Prana Breath) and Phase 3 (Likhita Jap).
+Web-first Hindu *Naam Jap* devotional app built with **Next.js (App Router)**, **TypeScript**, and **Tailwind CSS**, featuring all 3 practice phases in a clean modular structure.
 
 ## Quick Start
 
 ```bash
 npm install
-npx expo start --web
+npm run dev
 ```
 
-## Architecture Overview
+Open `http://localhost:3000` in your browser.
 
-- `app/+html.tsx`: Constrains desktop web viewports to a centered `430px` mobile sanctum frame while letting mobile browsers run full-screen.
-- `src/themes/deities.config.ts`: Data-driven *Ishta Devata* presets (Shiv, Krishna, Ram, Hanuman, Devi, Lakshmi, Saraswati, Ganesha) and traditional mala materials (Rudraksha, Tulsi, Chandan, Rakta Chandan, Sphatik, Kamal Gatta).
-- `src/core/store/sadhanaSlice.ts`: Mode-agnostic Redux Toolkit session & lifetime record engine with offline AsyncStorage/localStorage persistence and additive Google One-Tap cloud record merging.
-- `src/core/utils/transliterate.ts`: Live phonetic English-to-Devanagari helper (`radhe` -> `राधे`) + sacred quick-chips.
-- `src/modes/registry.ts`: Plug-and-play mode switcher ready for Phase 2 & Phase 3.
+## Included Features
+- **Phase 1 — Tactile Mala (`माला`)**: Procedural Panchamukhi Rudraksha beads (and Tulsi, Chandan, Rakta Chandan, Sphatik, Kamal Gatta) with woven white *Brahma Granthi* knots, rotating 108-step Sri Yantra mandala, and 108th Sumeru temple bell finale.
+- **Phase 2 — Voice (`वाचिक`) & Breath (`प्राण`)**: Hands-free microphone cadence/amplitude detection (with offline Simulate button) and an 8-second expanding lotus breath guide.
+- **Phase 3 — Write (`लिखित`)**: Glowing golden chandan ink canvas to trace mantras and offer them into rising embers.
+- **8 Ishta Devata Themes**: Shiv, Krishna, Ram, Hanuman, Devi, Lakshmi, Saraswati, Ganesha.
+- **Smart Sankalpa Input**: Live English-to-Hindi phonetic transliteration (`radhe` → `राधे`) + sacred syllable quick-chips.
+- **Offline Sadhana Record**: `localStorage` persistence for lifetime *Akhand Jap*, today's count, and mantra-wise totals, plus Google One-Tap sync scaffold.
