@@ -34,6 +34,7 @@ export default function SanctuaryPage() {
   const [sessionMalas, setSessionMalas] = useState(0);
   const [roundDone, setRoundDone] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [malaHolding, setMalaHolding] = useState(false);
 
   const [sankalpaOpen, setSankalpaOpen] = useState(false);
   const [recordOpen, setRecordOpen] = useState(false);
@@ -175,6 +176,7 @@ export default function SanctuaryPage() {
         {mode === "tap-bead" && (
           <MalaMode
             onIncrement={handleIncrement}
+            onHoldingChange={setMalaHolding}
             material={material}
             theme={theme}
             currentBead={currentBead}
@@ -189,7 +191,11 @@ export default function SanctuaryPage() {
       </section>
 
       <footer
-        className="relative z-20 min-w-0 border-t border-white/[0.08] bg-[#080504]/95 px-3 pt-2.5 pb-[max(10px,env(safe-area-inset-bottom))] backdrop-blur-xl shadow-[0_-12px_40px_rgba(0,0,0,0.45)]"
+        className="relative z-20 min-w-0 border-t border-white/[0.08] bg-[#080504]/95 px-3 pt-2.5 pb-[max(10px,env(safe-area-inset-bottom))] backdrop-blur-xl shadow-[0_-12px_40px_rgba(0,0,0,0.45)] transition-opacity duration-200"
+        style={{
+          opacity: mode === "tap-bead" && malaHolding ? 0.28 : 1,
+          pointerEvents: mode === "tap-bead" && malaHolding ? "none" : "auto",
+        }}
       >
         <div
           className="mb-2.5 flex min-w-0 items-center gap-1 rounded-2xl border p-1"

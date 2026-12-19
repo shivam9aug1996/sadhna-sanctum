@@ -38,41 +38,35 @@ async function main() {
   const results = [];
 
   results.push(
-    await check("Thumb tap (center)", 1, async () => {
+    await check("Touch without a pull does not count", 0, async () => {
       await bead.tap({ position: { x: cx, y: cy } });
     }),
   );
 
   results.push(
-    await check("Second thumb tap", 1, async () => {
-      await bead.tap({ position: { x: cx, y: cy } });
-    }),
-  );
-
-  results.push(
-    await check("Small drag ~22px (should not count)", 0, async () => {
+    await check("Short pull ~40px springs back", 0, async () => {
       await bead.hover({ position: { x: cx, y: cy } });
       await page.mouse.down();
-      await page.mouse.move(box.x + cx, box.y + cy + 22, { steps: 6 });
+      await page.mouse.move(box.x + cx, box.y + cy + 40, { steps: 10 });
       await page.mouse.up();
     }),
   );
 
   results.push(
-    await check("Full pull ~52px (should count)", 1, async () => {
+    await check("Full bead pull ~90px counts", 1, async () => {
       await bead.hover({ position: { x: cx, y: cy } });
       await page.mouse.down();
-      await page.mouse.move(box.x + cx, box.y + cy + 52, { steps: 14 });
+      await page.mouse.move(box.x + cx, box.y + cy + 90, { steps: 16 });
       await page.waitForTimeout(80);
       await page.mouse.up();
     }),
   );
 
   results.push(
-    await check("Half pull ~32px (should not count)", 0, async () => {
+    await check("Second full pull counts again", 1, async () => {
       await bead.hover({ position: { x: cx, y: cy } });
       await page.mouse.down();
-      await page.mouse.move(box.x + cx, box.y + cy + 32, { steps: 10 });
+      await page.mouse.move(box.x + cx, box.y + cy + 90, { steps: 16 });
       await page.mouse.up();
     }),
   );

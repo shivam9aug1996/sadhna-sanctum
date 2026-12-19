@@ -35,9 +35,9 @@ function playTone(freq: number, duration: number, gainPeak: number, harmonic = 2
 
 export function triggerBeadFeedback(soundEnabled: boolean) {
   if (typeof navigator !== "undefined" && navigator.vibrate) {
-    navigator.vibrate(12);
+    navigator.vibrate(8);
   }
-  if (soundEnabled) playTone(215, 0.09, 0.07, 2.3);
+  if (soundEnabled) playTone(180, 0.045, 0.05, 1.6);
 }
 
 export function triggerRoundCompleteFeedback(soundEnabled: boolean) {
