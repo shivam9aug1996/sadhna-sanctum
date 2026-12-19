@@ -68,7 +68,7 @@ export default function SanctuaryPage() {
     } catch {}
   }, [lifetimeBeads, lifetimeMalas, historyByDate]);
 
-  const handleIncrement = useCallback((options?: { silentBead?: boolean }) => {
+  const handleIncrement = useCallback(() => {
     const today = getTodayKey();
     const key = mantraHi || mantraEn;
     const willComplete = currentBead + 1 >= targetPerRound;
@@ -92,10 +92,10 @@ export default function SanctuaryPage() {
       setSessionMalas((m) => m + 1);
       setLifetimeMalas((m) => m + 1);
       setRoundDone(true);
-      if (!options?.silentBead) triggerRoundCompleteFeedback(soundEnabled);
+      triggerRoundCompleteFeedback(soundEnabled);
     } else {
       setCurrentBead((b) => b + 1);
-      if (!options?.silentBead) triggerBeadFeedback(soundEnabled);
+      triggerBeadFeedback(soundEnabled);
     }
   }, [currentBead, mantraEn, mantraHi, soundEnabled, targetPerRound]);
 
@@ -185,7 +185,6 @@ export default function SanctuaryPage() {
         {mode === "tap-bead" && (
           <MalaMode
             onIncrement={handleIncrement}
-            soundEnabled={soundEnabled}
             onHoldingChange={setMalaHolding}
             material={material}
             theme={theme}

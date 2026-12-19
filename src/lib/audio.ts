@@ -6,8 +6,6 @@ let arming = false;
 let tickToken = 0;
 let bellToken = 0;
 let watchingVisibility = false;
-let playState: "idle" | "pending" | "ok" | "failed" = "idle";
-let pendingRetry: (() => void) | null = null;
 
 function watchVisibility() {
   if (watchingVisibility || typeof document === "undefined") return;
@@ -148,10 +146,8 @@ export function primeAudio() {
   wakeClip(bellEl, () => bellToken);
 }
 
-function playClip(el: HTMLAudioElement, bump: () => void, retry: () => void) {
+function playClip(el: HTMLAudioElement, bump: () => void) {
   bump();
-  playState = "pending";
-  pendingRetry = retry;
   el.volume = 1;
   try {
     el.currentTime = 0;
@@ -162,21 +158,8 @@ function playClip(el: HTMLAudioElement, bump: () => void, retry: () => void) {
     .play()
     .then(() => {
       unlocked = true;
-      playState = "ok";
-      pendingRetry = null;
     })
-    .catch(() => {
-      playState = "failed";
-    });
-}
-
-/** Try the tick again from a later touch event if the phone blocked the first one. */
-export function retryBlockedSound() {
-  if (playState !== "failed" || !pendingRetry) return;
-  const retry = pendingRetry;
-  pendingRetry = null;
-  playState = "idle";
-  retry();
+    .catch(() => {});
 }
 
 function pulse(ms: number | number[]) {
@@ -194,28 +177,18 @@ function playBeadSound(soundEnabled: boolean) {
   if (!soundEnabled || typeof window === "undefined") return;
   ensureClips();
   if (!tickEl) return;
-  const el = tickEl;
-  playClip(
-    el,
-    () => {
-      tickToken += 1;
-    },
-    () => playBeadSound(soundEnabled),
-  );
+  playClip(tickEl, () => {
+    tickToken += 1;
+  });
 }
 
 function playBellSound(soundEnabled: boolean) {
   if (!soundEnabled || typeof window === "undefined") return;
   ensureClips();
   if (!bellEl) return;
-  const el = bellEl;
-  playClip(
-    el,
-    () => {
-      bellToken += 1;
-    },
-    () => playBellSound(soundEnabled),
-  );
+  playClip(bellEl, () => {
+    bellToken += 1;
+  });
 }
 
 export function triggerBeadFeedback(soundEnabled: boolean) {
