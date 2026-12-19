@@ -9,6 +9,7 @@ body {
   background-color: #070403;
   color: #fff6e8;
   overflow: hidden;
+  max-width: 100%;
   -webkit-tap-highlight-color: transparent;
 }
 

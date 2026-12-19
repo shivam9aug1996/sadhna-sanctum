@@ -118,13 +118,13 @@ export default function SanctuaryPage() {
 
   return (
     <main
-      className="relative grid h-full w-full grid-rows-[auto_auto_1fr_auto] overflow-hidden transition-colors duration-700"
+      className="relative grid h-full w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden transition-colors duration-700"
       style={{
         background: `linear-gradient(180deg, ${theme.palette.bgTop} 0%, ${theme.palette.bgBottom} 100%)`,
       }}
     >
       {/* Top Header */}
-      <header className="relative z-20 flex items-center justify-between px-4 pt-3 pb-1 gap-2 shrink-0">
+      <header className="relative z-20 flex min-w-0 items-center justify-between gap-2 px-4 pt-3 pb-1">
         <button
           onClick={() => setRecordOpen(true)}
           className="w-10 h-10 rounded-full border bg-black/35 flex items-center justify-center text-lg"
@@ -170,7 +170,7 @@ export default function SanctuaryPage() {
       />
 
       {/* Practice stage — clipped so beads never sit on the dock */}
-      <section className="relative z-10 min-h-0 overflow-hidden flex items-center justify-center">
+      <section className="relative z-10 flex min-h-0 min-w-0 items-center justify-center overflow-hidden">
         <SanctumBackground theme={theme} currentBead={currentBead} targetPerRound={targetPerRound} />
         {mode === "tap-bead" && (
           <MalaMode
@@ -189,10 +189,10 @@ export default function SanctuaryPage() {
       </section>
 
       <footer
-        className="relative z-20 shrink-0 border-t border-white/[0.08] bg-[#080504]/95 backdrop-blur-xl px-3 pt-2.5 pb-[max(10px,env(safe-area-inset-bottom))] shadow-[0_-12px_40px_rgba(0,0,0,0.45)]"
+        className="relative z-20 min-w-0 border-t border-white/[0.08] bg-[#080504]/95 px-3 pt-2.5 pb-[max(10px,env(safe-area-inset-bottom))] backdrop-blur-xl shadow-[0_-12px_40px_rgba(0,0,0,0.45)]"
       >
         <div
-          className="mx-auto flex max-w-md items-center justify-between gap-1 rounded-2xl border p-1 mb-2.5"
+          className="mb-2.5 flex min-w-0 items-center gap-1 rounded-2xl border p-1"
           style={{ borderColor: theme.palette.mandalaStroke, backgroundColor: "rgba(0,0,0,0.35)" }}
           role="tablist"
           aria-label="Practice mode"
@@ -224,7 +224,7 @@ export default function SanctuaryPage() {
           })}
         </div>
 
-        <div className="flex overflow-x-auto no-scrollbar gap-2 pb-0.5 -mx-1 px-1" role="list" aria-label="Ishta Devata">
+        <div className="flex min-w-0 gap-2 overflow-x-auto px-0.5 pb-0.5 no-scrollbar" role="list" aria-label="Ishta Devata">
           {DEITY_LIST.map((item) => {
             const active = item.id === deityId;
             return (

@@ -27,7 +27,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="flex items-center justify-center min-h-dvh bg-[#070403]">
-        <div className="relative w-full max-w-[430px] h-dvh max-h-[932px] overflow-hidden bg-[#0D0806] shadow-[0_24px_80px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,193,94,0.14)] sm:rounded-[28px]">
+        <div className="relative h-dvh w-full min-w-0 max-w-[430px] max-h-[932px] overflow-hidden bg-[#0D0806] shadow-[0_24px_80px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,193,94,0.14)] sm:rounded-[28px]">
           {children}
         </div>
       </body>

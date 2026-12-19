@@ -21,7 +21,7 @@ export function JapaCounter({
   const circumference = 2 * Math.PI * r;
 
   return (
-    <section className="relative z-10 flex items-center justify-center gap-5 px-4 py-1 shrink-0">
+    <section className="relative z-10 flex min-w-0 items-center justify-center gap-5 px-4 py-1">
       <div className="relative w-[88px] h-[88px] shrink-0">
         <svg viewBox="0 0 88 88" className="w-full h-full -rotate-90" aria-hidden>
           <circle
