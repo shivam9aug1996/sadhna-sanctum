@@ -7,6 +7,30 @@ export function applyStrandY(el: HTMLElement, y: number) {
   el.style.transform = `translate3d(0, ${y}px, 0)`;
 }
 
+export function readStrandY(el: HTMLElement): number {
+  const t = getComputedStyle(el).transform;
+  if (!t || t === "none") return 0;
+  const match = t.match(/matrix\(([^)]+)\)/);
+  if (!match) return 0;
+  const parts = match[1].split(",").map((n) => Number(n.trim()));
+  return parts.length === 6 ? parts[5] : 0;
+}
+
+/** Keep a listener in step with the strand until its animation ends. */
+export function watchStrandY(el: HTMLElement, onY: (y: number) => void): Promise<void> {
+  return new Promise((resolve) => {
+    const tick = () => {
+      onY(readStrandY(el));
+      if (el.getAnimations().length === 0) {
+        resolve();
+        return;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
 /** Ease the strand to an exact offset. Does not travel past `toY`. */
 export function settleStrand(el: HTMLElement, fromY: number, toY: number): Promise<void> {
   if (Math.abs(toY - fromY) < 1.5) {

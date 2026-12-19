@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { DeityThemeConfig, MalaMaterial } from "@/lib/types";
-import { applyStrandY, settleStrand, snapStrandHome } from "./animations";
+import { applyStrandY, settleStrand, snapStrandHome, watchStrandY } from "./animations";
 import { MALA_BEAD_SLOT_PX, MALA_PASS_PX } from "./constants";
 import { MalaStrand } from "./MalaStrand";
 
@@ -51,7 +51,9 @@ export function MalaMode({
     if (!el || busyRef.current) return;
     busyRef.current = true;
     try {
-      await settleStrand(el, fromY, MALA_BEAD_SLOT_PX);
+      const motion = settleStrand(el, fromY, MALA_BEAD_SLOT_PX);
+      await watchStrandY(el, setPullY);
+      await motion;
       flushSync(() => {
         setPullY(0);
         incrementRef.current();
@@ -94,7 +96,9 @@ export function MalaMode({
       if (y > 2 && strandRef.current) {
         busyRef.current = true;
         try {
-          await snapStrandHome(strandRef.current, y);
+          const motion = snapStrandHome(strandRef.current, y);
+          await watchStrandY(strandRef.current, setPullY);
+          await motion;
           setPullY(0);
         } finally {
           busyRef.current = false;
