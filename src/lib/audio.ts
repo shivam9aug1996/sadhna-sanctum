@@ -1,68 +1,182 @@
-let audioCtx: AudioContext | null = null;
+let tickEl: HTMLAudioElement | null = null;
+let bellEl: HTMLAudioElement | null = null;
+let unlockEl: HTMLAudioElement | null = null;
+let unlocked = false;
+let arming = false;
+let tickToken = 0;
+let bellToken = 0;
 let watchingVisibility = false;
-
-function createContext(): AudioContext | null {
-  if (typeof window === "undefined") return null;
-  const AudioCtx =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  if (!AudioCtx) return null;
-  audioCtx = new AudioCtx();
-  return audioCtx;
-}
-
-function context(): AudioContext | null {
-  if (audioCtx && audioCtx.state === "closed") audioCtx = null;
-  if (!audioCtx) return createContext();
-  return audioCtx;
-}
-
-function isAsleep(state: string) {
-  return state === "suspended" || state === "interrupted";
-}
+let playState: "idle" | "pending" | "ok" | "failed" = "idle";
+let pendingRetry: (() => void) | null = null;
 
 function watchVisibility() {
   if (watchingVisibility || typeof document === "undefined") return;
   watchingVisibility = true;
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") primeAudio();
+    if (document.visibilityState === "hidden") {
+      unlocked = false;
+      arming = false;
+    }
   });
 }
 
-/** Phones ignore sound until a real touch starts the engine. Do that inside the touch. */
-function unlock(ctx: AudioContext) {
-  if (isAsleep(ctx.state)) void ctx.resume();
-  if (ctx.state === "running") return;
-  const buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
-  const source = ctx.createBufferSource();
-  source.buffer = buffer;
-  source.connect(ctx.destination);
-  try {
-    source.start(0);
-  } catch {
-    /* already started */
+function wavBytes(samples: Float32Array, sampleRate: number): Uint8Array {
+  const n = samples.length;
+  const bytes = new Uint8Array(44 + n * 2);
+  const view = new DataView(bytes.buffer);
+  const write = (offset: number, text: string) => {
+    for (let i = 0; i < text.length; i++) bytes[offset + i] = text.charCodeAt(i);
+  };
+  write(0, "RIFF");
+  view.setUint32(4, 36 + n * 2, true);
+  write(8, "WAVE");
+  write(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  write(36, "data");
+  view.setUint32(40, n * 2, true);
+  let offset = 44;
+  for (let i = 0; i < n; i++) {
+    const sample = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+    offset += 2;
   }
+  return bytes;
 }
 
-/** Start or wake sound. Safe to call on every touch, including after the tab was hidden. */
+function clipUrl(samples: Float32Array, sampleRate: number): string {
+  const bytes = wavBytes(samples, sampleRate);
+  const copy = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(copy).set(bytes);
+  return URL.createObjectURL(new Blob([copy], { type: "audio/wav" }));
+}
+
+function makeClip(url: string): HTMLAudioElement {
+  const el = new Audio();
+  el.preload = "auto";
+  el.src = url;
+  el.setAttribute("playsinline", "true");
+  el.load();
+  return el;
+}
+
+function tickSamples(sampleRate: number): Float32Array {
+  const n = Math.floor(sampleRate * 0.09);
+  const data = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / sampleRate;
+    const body = Math.sin(2 * Math.PI * 168 * t) * Math.exp(-t * 24);
+    const wood = Math.sin(2 * Math.PI * 390 * t) * Math.exp(-t * 46);
+    const noise = (Math.random() * 2 - 1) * Math.exp(-t * 64);
+    data[i] = (body * 0.82 + wood * 0.34 + noise * 0.2) * 0.95;
+  }
+  return data;
+}
+
+function bellSamples(sampleRate: number): Float32Array {
+  const n = Math.floor(sampleRate * 0.85);
+  const data = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / sampleRate;
+    const env = Math.exp(-t * 3.2);
+    const tone =
+      Math.sin(2 * Math.PI * 528 * t) +
+      Math.sin(2 * Math.PI * 792 * t) * 0.32 +
+      Math.sin(2 * Math.PI * 1056 * t) * 0.12;
+    data[i] = tone * env * 0.48;
+  }
+  return data;
+}
+
+function unlockSamples(sampleRate: number): Float32Array {
+  const n = Math.floor(sampleRate * 0.03);
+  const data = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / sampleRate;
+    data[i] = (Math.random() * 2 - 1) * Math.exp(-t * 90) * 0.04;
+  }
+  return data;
+}
+
+function ensureClips() {
+  if (tickEl && bellEl && unlockEl) return;
+  const sampleRate = 22050;
+  tickEl = makeClip(clipUrl(tickSamples(sampleRate), sampleRate));
+  bellEl = makeClip(clipUrl(bellSamples(sampleRate), sampleRate));
+  unlockEl = makeClip(clipUrl(unlockSamples(sampleRate), sampleRate));
+}
+
+function wakeClip(el: HTMLAudioElement, token: () => number) {
+  const seen = token();
+  el.volume = 0.02;
+  void el
+    .play()
+    .then(() => {
+      if (seen !== token()) return;
+      el.pause();
+      el.currentTime = 0;
+      el.volume = 1;
+    })
+    .catch(() => {});
+}
+
+/** Wake the phone's sound on the finger-down itself. Safe to call on every touch. */
 export function primeAudio() {
+  if (typeof window === "undefined") return;
   watchVisibility();
-  const ctx = context();
-  if (ctx) unlock(ctx);
+  ensureClips();
+  if (!unlockEl || !tickEl || !bellEl || unlocked || arming) return;
+  arming = true;
+  unlockEl.volume = 1;
+  void unlockEl
+    .play()
+    .then(() => {
+      unlocked = true;
+      unlockEl?.pause();
+      if (unlockEl) unlockEl.currentTime = 0;
+      arming = false;
+    })
+    .catch(() => {
+      arming = false;
+    });
+  wakeClip(tickEl, () => tickToken);
+  wakeClip(bellEl, () => bellToken);
 }
 
-function playInGesture(play: (ctx: AudioContext) => void) {
-  const ctx = context();
-  if (!ctx) return;
-  unlock(ctx);
-  // Start the tick in this same touch. Waiting for resume() drops the first several beads.
+function playClip(el: HTMLAudioElement, bump: () => void, retry: () => void) {
+  bump();
+  playState = "pending";
+  pendingRetry = retry;
+  el.volume = 1;
   try {
-    play(ctx);
+    el.currentTime = 0;
   } catch {
-    void ctx.resume().then(() => {
-      if (ctx.state === "running") play(ctx);
-    });
+    /* clip is not ready yet; play() still starts it from the beginning */
   }
+  void el
+    .play()
+    .then(() => {
+      unlocked = true;
+      playState = "ok";
+      pendingRetry = null;
+    })
+    .catch(() => {
+      playState = "failed";
+    });
+}
+
+/** Try the tick again from a later touch event if the phone blocked the first one. */
+export function retryBlockedSound() {
+  if (playState !== "failed" || !pendingRetry) return;
+  const retry = pendingRetry;
+  pendingRetry = null;
+  playState = "idle";
+  retry();
 }
 
 function pulse(ms: number | number[]) {
@@ -71,66 +185,45 @@ function pulse(ms: number | number[]) {
   }
 }
 
-function playTone(ctx: AudioContext, freq: number, duration: number, gainPeak: number, harmonic = 2) {
-  const now = ctx.currentTime;
-  const osc1 = ctx.createOscillator();
-  const osc2 = ctx.createOscillator();
-  const gain = ctx.createGain();
-
-  osc1.type = "sine";
-  osc1.frequency.setValueAtTime(freq, now);
-  osc2.type = "triangle";
-  osc2.frequency.setValueAtTime(freq * harmonic, now);
-
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-
-  osc1.connect(gain);
-  osc2.connect(gain);
-  gain.connect(ctx.destination);
-  osc1.start(now);
-  osc2.start(now);
-  osc1.stop(now + duration + 0.02);
-  osc2.stop(now + duration + 0.02);
-}
-
-function playWoodTick(ctx: AudioContext) {
-  const duration = 0.055;
-  const length = Math.max(1, Math.floor(ctx.sampleRate * duration));
-  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < length; i++) {
-    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 2.4);
-  }
-
-  const noise = ctx.createBufferSource();
-  noise.buffer = buffer;
-  const filter = ctx.createBiquadFilter();
-  filter.type = "bandpass";
-  filter.frequency.value = 380;
-  filter.Q.value = 0.8;
-  const gain = ctx.createGain();
-  gain.gain.value = 0.55;
-  noise.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-  noise.start();
-
-  playTone(ctx, 128, 0.07, 0.22, 1.5);
-}
-
 /** Feel the knot while the finger is still down. Phones that block vibration ignore this. */
 export function triggerKnotHaptic() {
   pulse(12);
 }
 
+function playBeadSound(soundEnabled: boolean) {
+  if (!soundEnabled || typeof window === "undefined") return;
+  ensureClips();
+  if (!tickEl) return;
+  const el = tickEl;
+  playClip(
+    el,
+    () => {
+      tickToken += 1;
+    },
+    () => playBeadSound(soundEnabled),
+  );
+}
+
+function playBellSound(soundEnabled: boolean) {
+  if (!soundEnabled || typeof window === "undefined") return;
+  ensureClips();
+  if (!bellEl) return;
+  const el = bellEl;
+  playClip(
+    el,
+    () => {
+      bellToken += 1;
+    },
+    () => playBellSound(soundEnabled),
+  );
+}
+
 export function triggerBeadFeedback(soundEnabled: boolean) {
   pulse(20);
-  if (soundEnabled) playInGesture(playWoodTick);
+  playBeadSound(soundEnabled);
 }
 
 export function triggerRoundCompleteFeedback(soundEnabled: boolean) {
   pulse([24, 50, 36]);
-  if (soundEnabled) playInGesture((ctx) => playTone(ctx, 528, 1.15, 0.2, 2));
+  playBellSound(soundEnabled);
 }

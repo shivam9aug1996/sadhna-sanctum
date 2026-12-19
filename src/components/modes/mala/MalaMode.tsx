@@ -3,7 +3,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { DeityThemeConfig, MalaMaterial } from "@/lib/types";
-import { primeAudio, triggerBeadFeedback, triggerKnotHaptic } from "@/lib/audio";
+import {
+  primeAudio,
+  retryBlockedSound,
+  triggerBeadFeedback,
+  triggerKnotHaptic,
+  triggerRoundCompleteFeedback,
+} from "@/lib/audio";
 import { applyStrandY, settleStrand, snapStrandHome, watchStrandY } from "./animations";
 import { MALA_BEAD_SLOT_PX, MALA_PASS_PX } from "./constants";
 import { MalaStrand } from "./MalaStrand";
@@ -13,6 +19,7 @@ type Session = {
   startY: number;
   maxPull: number;
   knocked: boolean;
+  sounded: boolean;
 };
 
 export function MalaMode({
@@ -54,6 +61,14 @@ export function MalaMode({
   const finishHold = () => {
     holdingRef.current?.(false);
     setPassed(false);
+  };
+
+  const soundForSession = (s: Session) => {
+    if (s.sounded || s.maxPull < MALA_PASS_PX) return;
+    s.sounded = true;
+    const finishing = beadRef.current + 1 >= targetRef.current;
+    if (finishing) triggerRoundCompleteFeedback(soundRef.current);
+    else triggerBeadFeedback(soundRef.current);
   };
 
   const seatBead = async (fromY: number, silentBead: boolean) => {
@@ -105,9 +120,8 @@ export function MalaMode({
       }
 
       if (s.maxPull >= MALA_PASS_PX) {
-        const finishing = beadRef.current + 1 >= targetRef.current;
-        if (!finishing) triggerBeadFeedback(soundRef.current);
-        await seatBead(y, !finishing);
+        soundForSession(s);
+        await seatBead(y, true);
         return;
       }
 
@@ -130,10 +144,23 @@ export function MalaMode({
       finishHold();
     };
 
+    const onTouchStart = () => {
+      primeAudio();
+    };
+    const onTouchEnd = () => {
+      const s = sessionRef.current;
+      if (s) soundForSession(s);
+      else retryBlockedSound();
+    };
+
+    document.addEventListener("touchstart", onTouchStart, { capture: true, passive: true });
+    document.addEventListener("touchend", onTouchEnd, { capture: true, passive: true });
     document.addEventListener("pointermove", onMove, { capture: true });
     document.addEventListener("pointerup", onEnd, { capture: true });
     document.addEventListener("pointercancel", onEnd, { capture: true });
     return () => {
+      document.removeEventListener("touchstart", onTouchStart, true);
+      document.removeEventListener("touchend", onTouchEnd, true);
       document.removeEventListener("pointermove", onMove, true);
       document.removeEventListener("pointerup", onEnd, true);
       document.removeEventListener("pointercancel", onEnd, true);
@@ -142,13 +169,14 @@ export function MalaMode({
 
   const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (busyRef.current) return;
-    e.preventDefault();
     primeAudio();
+    e.preventDefault();
     sessionRef.current = {
       pointerId: e.pointerId,
       startY: e.clientY,
       maxPull: 0,
       knocked: false,
+      sounded: false,
     };
     setPassed(false);
     holdingRef.current?.(true);

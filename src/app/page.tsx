@@ -92,7 +92,7 @@ export default function SanctuaryPage() {
       setSessionMalas((m) => m + 1);
       setLifetimeMalas((m) => m + 1);
       setRoundDone(true);
-      triggerRoundCompleteFeedback(soundEnabled);
+      if (!options?.silentBead) triggerRoundCompleteFeedback(soundEnabled);
     } else {
       setCurrentBead((b) => b + 1);
       if (!options?.silentBead) triggerBeadFeedback(soundEnabled);
