@@ -147,8 +147,9 @@ export function MalaMode({
         onPointerDown={onPointerDown}
       >
         <div
-          className="pointer-events-none absolute left-1/2 top-1/2 h-[92px] w-[92px] -translate-x-1/2 -translate-y-1/2 rounded-full border transition-colors duration-150"
+          className="pointer-events-none absolute left-1/2 h-[92px] w-[92px] -translate-x-1/2 -translate-y-1/2 rounded-full border transition-colors duration-150"
           style={{
+            top: `calc(50% + ${MALA_BEAD_SLOT_PX / 2 + 8}px)`,
             borderColor: passed ? theme.palette.accentGold : "rgba(255,246,232,0.28)",
             boxShadow: passed ? `0 0 24px ${theme.palette.auraGlow}` : "none",
           }}
