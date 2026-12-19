@@ -1,39 +1,36 @@
 import { MALA_BEAD_SLOT_PX } from "./constants";
 
-function setTranslateY(el: HTMLElement, y: number) {
+export function applyStrandY(el: HTMLElement, y: number) {
   el.style.transform = `translate3d(0, ${y}px, 0)`;
 }
 
-export function setStrandTranslateY(el: HTMLElement, y: number) {
-  setTranslateY(el, y);
+/** Slide down by one bead; leaves strand at the end offset (caller resets after index update). */
+export function slideStrandDown(el: HTMLElement, fromY: number): Promise<void> {
+  const toY = fromY + MALA_BEAD_SLOT_PX;
+  applyStrandY(el, fromY);
+  const anim = el.animate(
+    [
+      { transform: `translate3d(0, ${fromY}px, 0)` },
+      { transform: `translate3d(0, ${toY}px, 0)` },
+    ],
+    { duration: 260, easing: "cubic-bezier(0.25, 0.9, 0.3, 1)", fill: "forwards" },
+  );
+  return anim.finished.then(() => undefined);
 }
 
-export async function snapStrandBack(el: HTMLElement, fromY: number): Promise<void> {
-  if (fromY <= 0.5) {
-    setTranslateY(el, 0);
-    return;
+export function snapStrandHome(el: HTMLElement, fromY: number): Promise<void> {
+  if (fromY < 2) {
+    applyStrandY(el, 0);
+    return Promise.resolve();
   }
   const anim = el.animate(
     [
       { transform: `translate3d(0, ${fromY}px, 0)` },
       { transform: "translate3d(0, 0px, 0)" },
     ],
-    { duration: 220, easing: "cubic-bezier(0.33, 1, 0.68, 1)", fill: "forwards" },
+    { duration: 180, easing: "ease-out", fill: "forwards" },
   );
-  await anim.finished;
-  setTranslateY(el, 0);
-}
-
-/** Slide strand down by one bead, then reset transform (caller updates index). */
-export async function advanceStrandOneBead(el: HTMLElement, fromY: number): Promise<void> {
-  const toY = fromY + MALA_BEAD_SLOT_PX;
-  const anim = el.animate(
-    [
-      { transform: `translate3d(0, ${fromY}px, 0)` },
-      { transform: `translate3d(0, ${toY}px, 0)` },
-    ],
-    { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" },
-  );
-  await anim.finished;
-  setTranslateY(el, 0);
+  return anim.finished.then(() => {
+    applyStrandY(el, 0);
+  });
 }

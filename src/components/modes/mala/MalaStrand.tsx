@@ -3,59 +3,58 @@
 import React from "react";
 import type { DeityThemeConfig, MalaMaterial } from "@/lib/types";
 import { BeadVisual } from "@/components/BeadVisual";
-import { MALA_BEAD_SLOT_PX, MALA_VISIBLE_OFFSETS } from "./constants";
+import { MALA_BEAD_SLOT_PX } from "./constants";
+
+const OFFSETS = [-2, -1, 0, 1, 2] as const;
 
 export function MalaStrand({
-  baseBeadIndex,
+  beadIndex,
   material,
   theme,
-  highlightNextSumeru,
-  pullProgress,
+  showSumeru,
+  pullRatio,
 }: {
-  baseBeadIndex: number;
+  beadIndex: number;
   material: MalaMaterial;
   theme: DeityThemeConfig;
-  highlightNextSumeru: boolean;
-  pullProgress: number;
+  showSumeru: boolean;
+  pullRatio: number;
 }) {
   return (
     <div className="relative flex flex-col items-center pointer-events-none select-none">
-      <div className="absolute -inset-x-8 top-1/2 -translate-y-1/2 h-[420px] w-[min(100%,13rem)] pointer-events-none">
-        <div
-          className="absolute left-1/2 top-6 bottom-6 w-[3px] -translate-x-1/2 rounded-full bg-[#F5F0E6]/45"
-          aria-hidden
-        />
-        <div
-          className="absolute left-1/2 top-1/2 w-[118px] h-[118px] -translate-x-1/2 -translate-y-1/2 rounded-full border"
-          style={{
-            borderColor: theme.palette.accentGold,
-            backgroundColor: theme.palette.auraGlow,
-            transform: `translate(-50%, -50%) scale(${1 + pullProgress * 0.12})`,
-            transition: "transform 80ms linear",
-            boxShadow: pullProgress > 0.85 ? `0 0 24px ${theme.palette.auraGlow}` : undefined,
-          }}
-          aria-hidden
-        />
-      </div>
+      <div
+        className="absolute left-1/2 top-2 bottom-2 w-[3px] -translate-x-1/2 rounded-full bg-[#F5F0E6]/50"
+        aria-hidden
+      />
+      <div
+        className="absolute left-1/2 top-1/2 w-[104px] h-[104px] -translate-x-1/2 -translate-y-1/2 rounded-full border pointer-events-none"
+        style={{
+          borderColor: theme.palette.accentGold,
+          backgroundColor: theme.palette.auraGlow,
+          transform: `translate(-50%, -50%) scale(${1 + pullRatio * 0.1})`,
+        }}
+        aria-hidden
+      />
 
-      {MALA_VISIBLE_OFFSETS.map((offset) => {
-        const beadIndex = baseBeadIndex + offset;
-        const isCenter = offset === 0;
-        const isSumeru = isCenter && highlightNextSumeru;
-        const opacity = Math.abs(offset) === 2 ? 0.38 : isCenter ? 1 : 0.78;
-
+      {OFFSETS.map((offset) => {
+        const idx = beadIndex + offset;
+        const center = offset === 0;
+        const sumeru = center && showSumeru;
         return (
           <div
-            key={`slot-${offset}`}
+            key={offset}
             className="flex flex-col items-center justify-center"
-            style={{ height: MALA_BEAD_SLOT_PX, opacity }}
+            style={{
+              height: MALA_BEAD_SLOT_PX,
+              opacity: Math.abs(offset) === 2 ? 0.4 : center ? 1 : 0.8,
+            }}
           >
             <div className="w-[11px] h-[7px] rounded-full bg-[#F4EFE6] border border-[#C9BFA9] mb-1" />
             <BeadVisual
               material={material}
-              size={isCenter ? 72 : 46}
-              seedIndex={Math.abs(beadIndex) + 1}
-              isSumeru={isSumeru}
+              size={center ? 70 : 46}
+              seedIndex={Math.abs(idx) + 1}
+              isSumeru={sumeru}
               accentGold={theme.palette.accentGold}
             />
           </div>
