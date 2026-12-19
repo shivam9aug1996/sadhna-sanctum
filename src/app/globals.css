@@ -11,6 +11,16 @@ body {
   overflow: hidden;
   max-width: 100%;
   -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
 }
 
 .no-scrollbar::-webkit-scrollbar {

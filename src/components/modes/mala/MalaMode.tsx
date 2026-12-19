@@ -71,6 +71,7 @@ export function MalaMode({
     const onMove = (e: PointerEvent) => {
       const s = sessionRef.current;
       if (!s || busyRef.current || e.pointerId !== s.pointerId) return;
+      if (e.cancelable) e.preventDefault();
       const down = Math.max(0, e.clientY - s.startY);
       s.maxPull = Math.max(s.maxPull, down);
       const y = Math.min(down, MALA_BEAD_SLOT_PX);
@@ -120,13 +121,21 @@ export function MalaMode({
       finishHold();
     };
 
+    const blockSelect = (e: Event) => {
+      if (sessionRef.current) e.preventDefault();
+    };
+
     document.addEventListener("pointermove", onMove, { capture: true });
     document.addEventListener("pointerup", onEnd, { capture: true });
     document.addEventListener("pointercancel", onEnd, { capture: true });
+    document.addEventListener("selectstart", blockSelect);
+    document.addEventListener("contextmenu", blockSelect);
     return () => {
       document.removeEventListener("pointermove", onMove, true);
       document.removeEventListener("pointerup", onEnd, true);
       document.removeEventListener("pointercancel", onEnd, true);
+      document.removeEventListener("selectstart", blockSelect);
+      document.removeEventListener("contextmenu", blockSelect);
     };
   }, []);
 
@@ -154,8 +163,9 @@ export function MalaMode({
       <button
         ref={padRef}
         type="button"
-        className="relative flex h-full max-h-[420px] w-full max-w-[260px] items-center justify-center border-0 bg-transparent p-0"
-        style={{ touchAction: "none", WebkitTapHighlightColor: "transparent" }}
+        className="relative flex h-full max-h-[420px] w-full max-w-[260px] select-none items-center justify-center border-0 bg-transparent p-0"
+        style={{ touchAction: "none", WebkitTapHighlightColor: "transparent", WebkitTouchCallout: "none", WebkitUserSelect: "none" }}
+        onContextMenu={(e) => e.preventDefault()}
         aria-label={`Count japa. Draw the center bead down past the mark. Bead ${Math.min(currentBead + 1, targetPerRound)} of ${targetPerRound}.`}
         onPointerDown={onPointerDown}
       >

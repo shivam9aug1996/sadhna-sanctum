@@ -69,7 +69,7 @@ export function BeadVisual({
       width={size}
       height={size + (isSumeru ? 22 : 0)}
       viewBox={`0 0 ${size} ${size + (isSumeru ? 22 : 0)}`}
-      className="drop-shadow-[0_8px_16px_rgba(0,0,0,0.65)]"
+      className="pointer-events-none select-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.65)]"
     >
       <defs>
         <radialGradient id={gradId} cx="35%" cy="30%" r="65%">
