@@ -1,5 +1,3 @@
-import { MALA_BEAD_SLOT_PX } from "./constants";
-
 function releaseAnimations(el: HTMLElement) {
   for (const anim of el.getAnimations()) anim.cancel();
 }
@@ -9,16 +7,18 @@ export function applyStrandY(el: HTMLElement, y: number) {
   el.style.transform = `translate3d(0, ${y}px, 0)`;
 }
 
-/** Slide down by one bead; leaves strand at the end offset (caller resets after index update). */
-export function slideStrandDown(el: HTMLElement, fromY: number): Promise<void> {
-  const toY = fromY + MALA_BEAD_SLOT_PX;
-  applyStrandY(el, fromY);
+/** Ease the strand to an exact offset. Does not travel past `toY`. */
+export function settleStrand(el: HTMLElement, fromY: number, toY: number): Promise<void> {
+  if (Math.abs(toY - fromY) < 1.5) {
+    applyStrandY(el, toY);
+    return Promise.resolve();
+  }
   const anim = el.animate(
     [
       { transform: `translate3d(0, ${fromY}px, 0)` },
       { transform: `translate3d(0, ${toY}px, 0)` },
     ],
-    { duration: 260, easing: "cubic-bezier(0.25, 0.9, 0.3, 1)", fill: "forwards" },
+    { duration: 140, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fill: "forwards" },
   );
   return anim.finished.then(() => {
     releaseAnimations(el);

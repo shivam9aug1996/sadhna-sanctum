@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { DeityThemeConfig, MalaMaterial } from "@/lib/types";
-import { applyStrandY, slideStrandDown, snapStrandHome } from "./animations";
+import { applyStrandY, settleStrand, snapStrandHome } from "./animations";
 import { MALA_BEAD_SLOT_PX, MALA_PASS_PX } from "./constants";
 import { MalaStrand } from "./MalaStrand";
 
@@ -49,8 +50,10 @@ export function MalaMode({
     if (!el || busyRef.current) return;
     busyRef.current = true;
     try {
-      await slideStrandDown(el, fromY);
-      incrementRef.current();
+      await settleStrand(el, fromY, MALA_BEAD_SLOT_PX);
+      flushSync(() => {
+        incrementRef.current();
+      });
       applyStrandY(el, 0);
     } finally {
       busyRef.current = false;
