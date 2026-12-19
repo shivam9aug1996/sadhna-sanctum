@@ -59,20 +59,20 @@ async function main() {
   );
 
   results.push(
-    await check("Full pull ~68px (should count)", 1, async () => {
+    await check("Full pull ~52px (should count)", 1, async () => {
       await bead.hover({ position: { x: cx, y: cy } });
       await page.mouse.down();
-      await page.mouse.move(box.x + cx, box.y + cy + 68, { steps: 14 });
+      await page.mouse.move(box.x + cx, box.y + cy + 52, { steps: 14 });
       await page.waitForTimeout(80);
       await page.mouse.up();
     }),
   );
 
   results.push(
-    await check("Half pull ~42px (should not count)", 0, async () => {
+    await check("Half pull ~32px (should not count)", 0, async () => {
       await bead.hover({ position: { x: cx, y: cy } });
       await page.mouse.down();
-      await page.mouse.move(box.x + cx, box.y + cy + 42, { steps: 10 });
+      await page.mouse.move(box.x + cx, box.y + cy + 32, { steps: 10 });
       await page.mouse.up();
     }),
   );
