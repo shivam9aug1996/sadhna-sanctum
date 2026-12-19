@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { DeityThemeConfig, MalaMaterial } from "@/lib/types";
-import { primeAudio, triggerKnotHaptic } from "@/lib/audio";
+import { triggerKnotHaptic } from "@/lib/haptics";
 import { applyStrandY, settleStrand, snapStrandHome, watchStrandY } from "./animations";
 import { MALA_BEAD_SLOT_PX, MALA_PASS_PX } from "./constants";
 import { MalaStrand } from "./MalaStrand";
@@ -120,16 +120,10 @@ export function MalaMode({
       finishHold();
     };
 
-    const onTouchStart = () => {
-      primeAudio();
-    };
-
-    document.addEventListener("touchstart", onTouchStart, { capture: true, passive: true });
     document.addEventListener("pointermove", onMove, { capture: true });
     document.addEventListener("pointerup", onEnd, { capture: true });
     document.addEventListener("pointercancel", onEnd, { capture: true });
     return () => {
-      document.removeEventListener("touchstart", onTouchStart, true);
       document.removeEventListener("pointermove", onMove, true);
       document.removeEventListener("pointerup", onEnd, true);
       document.removeEventListener("pointercancel", onEnd, true);
@@ -138,7 +132,6 @@ export function MalaMode({
 
   const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (busyRef.current) return;
-    primeAudio();
     e.preventDefault();
     sessionRef.current = {
       pointerId: e.pointerId,

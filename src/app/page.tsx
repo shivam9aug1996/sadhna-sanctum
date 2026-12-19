@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Bell, BellOff, Edit3, X } from "lucide-react";
+import { Edit3, X } from "lucide-react";
 import { DEITY_LIST, DEITY_THEMES, MALA_MATERIALS } from "@/lib/deities.config";
 import type { DailyRecord, DeityThemeConfig, MalaMaterial, PracticeModeId } from "@/lib/types";
-import { primeAudio, triggerBeadFeedback, triggerRoundCompleteFeedback } from "@/lib/audio";
+import { triggerBeadHaptic, triggerRoundHaptic } from "@/lib/haptics";
 import { SACRED_CHIPS, transliteratePhonetic } from "@/lib/transliterate";
 import { SanctumBackground } from "@/components/SanctumBackground";
 import { JapaCounter } from "@/components/mala/JapaCounter";
@@ -33,7 +33,6 @@ export default function SanctuaryPage() {
   const [currentBead, setCurrentBead] = useState(0);
   const [sessionMalas, setSessionMalas] = useState(0);
   const [roundDone, setRoundDone] = useState(false);
-  const [soundEnabled, setSoundEnabled] = useState(true);
   const [malaHolding, setMalaHolding] = useState(false);
 
   const [sankalpaOpen, setSankalpaOpen] = useState(false);
@@ -92,12 +91,12 @@ export default function SanctuaryPage() {
       setSessionMalas((m) => m + 1);
       setLifetimeMalas((m) => m + 1);
       setRoundDone(true);
-      triggerRoundCompleteFeedback(soundEnabled);
+      triggerRoundHaptic();
     } else {
       setCurrentBead((b) => b + 1);
-      triggerBeadFeedback(soundEnabled);
+      triggerBeadHaptic();
     }
-  }, [currentBead, mantraEn, mantraHi, soundEnabled, targetPerRound]);
+  }, [currentBead, mantraEn, mantraHi, targetPerRound]);
 
   const selectDeity = (id: string) => {
     const d = DEITY_THEMES[id];
@@ -152,23 +151,7 @@ export default function SanctuaryPage() {
           </span>
         </button>
 
-        <button
-          onClick={() => {
-            primeAudio();
-            setSoundEnabled((s) => !s);
-          }}
-          className="w-10 h-10 rounded-full border bg-black/35 flex items-center justify-center"
-          style={{ borderColor: theme.palette.mandalaStroke, color: theme.palette.accentGold }}
-          aria-pressed={soundEnabled}
-          aria-label={
-            soundEnabled
-              ? "Sound is on. Tap to mute the bead tick and the round bell."
-              : "Sound is off. Tap to hear the bead tick and the round bell."
-          }
-          title={soundEnabled ? "Mute sound" : "Turn sound on"}
-        >
-          {soundEnabled ? <Bell size={18} /> : <BellOff size={18} />}
-        </button>
+        <div className="w-10 shrink-0" aria-hidden />
       </header>
 
       <JapaCounter
