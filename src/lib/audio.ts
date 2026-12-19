@@ -1,19 +1,53 @@
 let audioCtx: AudioContext | null = null;
+let watchingVisibility = false;
 
-function context(): AudioContext | null {
+function createContext(): AudioContext | null {
   if (typeof window === "undefined") return null;
   const AudioCtx =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return null;
-  if (!audioCtx) audioCtx = new AudioCtx();
+  audioCtx = new AudioCtx();
   return audioCtx;
 }
 
-/** Call from a tap or touch so later ticks are allowed to play. */
+function context(): AudioContext | null {
+  if (audioCtx && audioCtx.state === "closed") audioCtx = null;
+  if (!audioCtx) return createContext();
+  return audioCtx;
+}
+
+function isAsleep(state: string) {
+  return state === "suspended" || state === "interrupted";
+}
+
+function watchVisibility() {
+  if (watchingVisibility || typeof document === "undefined") return;
+  watchingVisibility = true;
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") primeAudio();
+  });
+}
+
+/** Start or wake sound. Safe to call on every touch, including after the tab was hidden. */
 export function primeAudio() {
+  watchVisibility();
   const ctx = context();
-  if (ctx && ctx.state === "suspended") void ctx.resume();
+  if (ctx && isAsleep(ctx.state)) void ctx.resume();
+}
+
+function whenRunning(play: (ctx: AudioContext) => void) {
+  const ctx = context();
+  if (!ctx) return;
+  if (ctx.state === "running") {
+    play(ctx);
+    return;
+  }
+  // resume() must be called inside the tap. Playback waits until it is actually awake,
+  // which is what fails after the browser suspends sound in the background.
+  void ctx.resume().then(() => {
+    if (ctx.state === "running") play(ctx);
+  });
 }
 
 function pulse(ms: number | number[]) {
@@ -22,11 +56,7 @@ function pulse(ms: number | number[]) {
   }
 }
 
-function playTone(freq: number, duration: number, gainPeak: number, harmonic = 2) {
-  const ctx = context();
-  if (!ctx) return;
-  if (ctx.state === "suspended") void ctx.resume();
-
+function playTone(ctx: AudioContext, freq: number, duration: number, gainPeak: number, harmonic = 2) {
   const now = ctx.currentTime;
   const osc1 = ctx.createOscillator();
   const osc2 = ctx.createOscillator();
@@ -50,12 +80,7 @@ function playTone(freq: number, duration: number, gainPeak: number, harmonic = 2
   osc2.stop(now + duration + 0.02);
 }
 
-/** Short wooden tick, like a bead passing a knot. */
-function playWoodTick() {
-  const ctx = context();
-  if (!ctx) return;
-  if (ctx.state === "suspended") void ctx.resume();
-
+function playWoodTick(ctx: AudioContext) {
   const duration = 0.055;
   const length = Math.max(1, Math.floor(ctx.sampleRate * duration));
   const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
@@ -77,7 +102,7 @@ function playWoodTick() {
   gain.connect(ctx.destination);
   noise.start();
 
-  playTone(128, 0.07, 0.22, 1.5);
+  playTone(ctx, 128, 0.07, 0.22, 1.5);
 }
 
 /** Feel the knot while the finger is still down. Phones that block vibration ignore this. */
@@ -87,10 +112,10 @@ export function triggerKnotHaptic() {
 
 export function triggerBeadFeedback(soundEnabled: boolean) {
   pulse(20);
-  if (soundEnabled) playWoodTick();
+  if (soundEnabled) whenRunning(playWoodTick);
 }
 
 export function triggerRoundCompleteFeedback(soundEnabled: boolean) {
   pulse([24, 50, 36]);
-  if (soundEnabled) playTone(528, 1.15, 0.2, 2);
+  if (soundEnabled) whenRunning((ctx) => playTone(ctx, 528, 1.15, 0.2, 2));
 }
