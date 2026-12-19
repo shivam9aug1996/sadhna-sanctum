@@ -1,15 +1,13 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import type { DeityThemeConfig, MalaMaterial } from "@/lib/types";
 import { BeadVisual } from "../BeadVisual";
 
-/** Vertical slot per bead in the strand (px). */
 const BEAD_SLOT_PX = 82;
-/** Downward pull required before a drag counts as one bead (px). */
-const PULL_THRESHOLD_PX = 72;
-/** Max movement treated as a tap, not a drag (px). */
-const TAP_MAX_MOVE_PX = 8;
+/** Release pull must pass ~90% of one bead slot. */
+const PULL_THRESHOLD_PX = Math.floor(BEAD_SLOT_PX * 0.9);
+const TAP_MAX_MOVE_PX = 6;
 
 export function MalaMode({
   onIncrement,
@@ -24,63 +22,104 @@ export function MalaMode({
   currentBead: number;
   targetPerRound: number;
 }) {
-  const [dragY, setDragY] = useState(0);
-  const [advanceY, setAdvanceY] = useState(0);
+  const [strandY, setStrandY] = useState(0);
+  const [smooth, setSmooth] = useState(false);
   const startYRef = useRef<number | null>(null);
   const deltaRef = useRef(0);
-  const countedRef = useRef(false);
+  const busyRef = useRef(false);
+  const strandRef = useRef<HTMLDivElement>(null);
+  const onIncrementRef = useRef(onIncrement);
+  onIncrementRef.current = onIncrement;
 
-  const commitIncrement = () => {
-    if (countedRef.current) return;
-    countedRef.current = true;
-    setAdvanceY(BEAD_SLOT_PX * 0.65);
-    onIncrement();
-    window.setTimeout(() => {
-      setAdvanceY(0);
-      setDragY(0);
-    }, 220);
-  };
+  const finishAdvance = useCallback(() => {
+    setSmooth(false);
+    setStrandY(0);
+    busyRef.current = false;
+    onIncrementRef.current();
+  }, []);
+
+  const runAdvanceAnimation = useCallback(
+    (fromY: number) => {
+      if (busyRef.current) return;
+      busyRef.current = true;
+      setSmooth(true);
+      setStrandY(fromY);
+
+      const targetY = fromY + BEAD_SLOT_PX;
+      const node = strandRef.current;
+
+      requestAnimationFrame(() => setStrandY(targetY));
+
+      let done = false;
+      const complete = () => {
+        if (done) return;
+        done = true;
+        window.clearTimeout(fallback);
+        node?.removeEventListener("transitionend", onTransitionEnd);
+        finishAdvance();
+      };
+
+      const onTransitionEnd = (ev: TransitionEvent) => {
+        if (ev.propertyName !== "transform") return;
+        complete();
+      };
+
+      const fallback = window.setTimeout(complete, 380);
+      node?.addEventListener("transitionend", onTransitionEnd);
+    },
+    [finishAdvance],
+  );
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (busyRef.current) return;
+    e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     startYRef.current = e.clientY;
     deltaRef.current = 0;
-    countedRef.current = false;
-    setDragY(0);
+    setSmooth(false);
+    setStrandY(0);
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
-    if (startYRef.current === null) return;
-    const delta = Math.max(-12, Math.min(120, e.clientY - startYRef.current));
+    if (busyRef.current || startYRef.current === null) return;
+    e.preventDefault();
+    const delta = Math.max(0, Math.min(160, e.clientY - startYRef.current));
     deltaRef.current = delta;
-    setDragY(delta);
+    setStrandY(delta);
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e: React.PointerEvent) => {
+    if (busyRef.current) return;
     if (startYRef.current === null) return;
 
-    const delta = deltaRef.current;
-    const abs = Math.abs(delta);
-
-    if (!countedRef.current) {
-      if (delta >= PULL_THRESHOLD_PX) {
-        commitIncrement();
-      } else if (abs <= TAP_MAX_MOVE_PX) {
-        setDragY(20);
-        commitIncrement();
-      } else {
-        setDragY(0);
-      }
-    } else {
-      setDragY(0);
+    e.preventDefault();
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      /* already released */
     }
 
+    const delta = deltaRef.current;
     startYRef.current = null;
     deltaRef.current = 0;
+
+    if (delta >= PULL_THRESHOLD_PX) {
+      runAdvanceAnimation(delta);
+      return;
+    }
+
+    if (delta <= TAP_MAX_MOVE_PX) {
+      runAdvanceAnimation(0);
+      return;
+    }
+
+    setSmooth(true);
+    setStrandY(0);
+    window.setTimeout(() => setSmooth(false), 160);
   };
 
   const isNextSumeru = currentBead + 1 >= targetPerRound;
-  const strandY = dragY * 0.65 + advanceY;
+  const pullProgress = Math.min(1, strandY / BEAD_SLOT_PX);
 
   return (
     <div
@@ -89,26 +128,25 @@ export function MalaMode({
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       className="relative w-full h-full flex items-center justify-center select-none touch-none cursor-grab active:cursor-grabbing"
+      style={{ touchAction: "none" }}
     >
-      {/* Focal Halo */}
       <div
         className="absolute w-[108px] h-[108px] rounded-full border transition-transform duration-150"
         style={{
           borderColor: theme.palette.accentGold,
           backgroundColor: theme.palette.auraGlow,
-          transform: `scale(${1 + Math.min(0.18, dragY / 280)})`,
+          transform: `scale(${1 + pullProgress * 0.14})`,
         }}
       />
 
-      {/* Silk Thread */}
       <div className="absolute w-[3px] h-[84%] rounded-full bg-[#F5F0E6]/50" />
 
-      {/* Bead Strand */}
       <div
-        className="flex flex-col items-center justify-center ease-out"
+        ref={strandRef}
+        className="flex flex-col items-center justify-center"
         style={{
           transform: `translateY(${strandY}px)`,
-          transition: advanceY > 0 ? "transform 200ms ease-out" : "transform 120ms ease-out",
+          transition: smooth ? "transform 260ms cubic-bezier(0.22, 1, 0.36, 1)" : "none",
         }}
       >
         {[-2, -1, 0, 1, 2].map((offset) => {
@@ -135,8 +173,8 @@ export function MalaMode({
         })}
       </div>
 
-      <p className="absolute bottom-3 text-xs tracking-wide" style={{ color: theme.palette.textMuted }}>
-        Tap center bead or pull down past one bead
+      <p className="absolute bottom-3 text-xs tracking-wide text-center px-4" style={{ color: theme.palette.textMuted }}>
+        Tap center or pull one full bead down, then release
       </p>
     </div>
   );

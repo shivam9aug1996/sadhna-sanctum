@@ -61,7 +61,8 @@ export function BeadVisual({
   const c = STYLES[material];
   const r = size / 2;
   const gradId = `g-${material}-${seedIndex}-${size}`;
-  const rotation = ((seedIndex * 37) % 48) - 24;
+  const rotation = ((seedIndex * 53) % 360) - 180;
+  const squeeze = 0.9 + ((seedIndex * 17) % 15) / 100;
 
   return (
     <svg
@@ -79,7 +80,7 @@ export function BeadVisual({
       </defs>
 
       <g transform={`rotate(${rotation}, ${r}, ${r})`}>
-        <ellipse cx={r} cy={r} rx={r * 0.96} ry={r * 0.91} fill={`url(#${gradId})`} />
+        <ellipse cx={r} cy={r} rx={r * 0.96 * squeeze} ry={r * 0.91 / squeeze} fill={`url(#${gradId})`} />
 
         {material === "rudraksha" ? (
           <g>
