@@ -29,25 +29,40 @@ function watchVisibility() {
   });
 }
 
+/** Phones ignore sound until a real touch starts the engine. Do that inside the touch. */
+function unlock(ctx: AudioContext) {
+  if (isAsleep(ctx.state)) void ctx.resume();
+  if (ctx.state === "running") return;
+  const buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.connect(ctx.destination);
+  try {
+    source.start(0);
+  } catch {
+    /* already started */
+  }
+}
+
 /** Start or wake sound. Safe to call on every touch, including after the tab was hidden. */
 export function primeAudio() {
   watchVisibility();
   const ctx = context();
-  if (ctx && isAsleep(ctx.state)) void ctx.resume();
+  if (ctx) unlock(ctx);
 }
 
-function whenRunning(play: (ctx: AudioContext) => void) {
+function playInGesture(play: (ctx: AudioContext) => void) {
   const ctx = context();
   if (!ctx) return;
-  if (ctx.state === "running") {
+  unlock(ctx);
+  // Start the tick in this same touch. Waiting for resume() drops the first several beads.
+  try {
     play(ctx);
-    return;
+  } catch {
+    void ctx.resume().then(() => {
+      if (ctx.state === "running") play(ctx);
+    });
   }
-  // resume() must be called inside the tap. Playback waits until it is actually awake,
-  // which is what fails after the browser suspends sound in the background.
-  void ctx.resume().then(() => {
-    if (ctx.state === "running") play(ctx);
-  });
 }
 
 function pulse(ms: number | number[]) {
@@ -112,10 +127,10 @@ export function triggerKnotHaptic() {
 
 export function triggerBeadFeedback(soundEnabled: boolean) {
   pulse(20);
-  if (soundEnabled) whenRunning(playWoodTick);
+  if (soundEnabled) playInGesture(playWoodTick);
 }
 
 export function triggerRoundCompleteFeedback(soundEnabled: boolean) {
   pulse([24, 50, 36]);
-  if (soundEnabled) whenRunning((ctx) => playTone(ctx, 528, 1.15, 0.2, 2));
+  if (soundEnabled) playInGesture((ctx) => playTone(ctx, 528, 1.15, 0.2, 2));
 }
