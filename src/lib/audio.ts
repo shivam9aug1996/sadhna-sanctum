@@ -1,18 +1,36 @@
 let audioCtx: AudioContext | null = null;
 
-function playTone(freq: number, duration: number, gainPeak: number, harmonic = 2) {
-  if (typeof window === "undefined") return;
+function context(): AudioContext | null {
+  if (typeof window === "undefined") return null;
   const AudioCtx =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  if (!AudioCtx) return;
+  if (!AudioCtx) return null;
   if (!audioCtx) audioCtx = new AudioCtx();
-  if (audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
 
-  const now = audioCtx.currentTime;
-  const osc1 = audioCtx.createOscillator();
-  const osc2 = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
+/** Call from a tap or touch so later ticks are allowed to play. */
+export function primeAudio() {
+  const ctx = context();
+  if (ctx && ctx.state === "suspended") void ctx.resume();
+}
+
+function pulse(ms: number | number[]) {
+  if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+    navigator.vibrate(ms);
+  }
+}
+
+function playTone(freq: number, duration: number, gainPeak: number, harmonic = 2) {
+  const ctx = context();
+  if (!ctx) return;
+  if (ctx.state === "suspended") void ctx.resume();
+
+  const now = ctx.currentTime;
+  const osc1 = ctx.createOscillator();
+  const osc2 = ctx.createOscillator();
+  const gain = ctx.createGain();
 
   osc1.type = "sine";
   osc1.frequency.setValueAtTime(freq, now);
@@ -20,29 +38,59 @@ function playTone(freq: number, duration: number, gainPeak: number, harmonic = 2
   osc2.frequency.setValueAtTime(freq * harmonic, now);
 
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.012);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
   osc1.connect(gain);
   osc2.connect(gain);
-  gain.connect(audioCtx.destination);
-
+  gain.connect(ctx.destination);
   osc1.start(now);
   osc2.start(now);
-  osc1.stop(now + duration + 0.05);
-  osc2.stop(now + duration + 0.05);
+  osc1.stop(now + duration + 0.02);
+  osc2.stop(now + duration + 0.02);
+}
+
+/** Short wooden tick, like a bead passing a knot. */
+function playWoodTick() {
+  const ctx = context();
+  if (!ctx) return;
+  if (ctx.state === "suspended") void ctx.resume();
+
+  const duration = 0.055;
+  const length = Math.max(1, Math.floor(ctx.sampleRate * duration));
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 2.4);
+  }
+
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+  const filter = ctx.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.value = 380;
+  filter.Q.value = 0.8;
+  const gain = ctx.createGain();
+  gain.gain.value = 0.55;
+  noise.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  noise.start();
+
+  playTone(128, 0.07, 0.22, 1.5);
+}
+
+/** Feel the knot while the finger is still down. Phones that block vibration ignore this. */
+export function triggerKnotHaptic() {
+  pulse(12);
 }
 
 export function triggerBeadFeedback(soundEnabled: boolean) {
-  if (typeof navigator !== "undefined" && navigator.vibrate) {
-    navigator.vibrate(8);
-  }
-  if (soundEnabled) playTone(180, 0.045, 0.05, 1.6);
+  pulse(20);
+  if (soundEnabled) playWoodTick();
 }
 
 export function triggerRoundCompleteFeedback(soundEnabled: boolean) {
-  if (typeof navigator !== "undefined" && navigator.vibrate) {
-    navigator.vibrate([30, 60, 40]);
-  }
-  if (soundEnabled) playTone(528, 1.9, 0.14, 2.0);
+  pulse([24, 50, 36]);
+  if (soundEnabled) playTone(528, 1.15, 0.2, 2);
 }

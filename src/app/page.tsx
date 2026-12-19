@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Bell, BellOff, Edit3, X } from "lucide-react";
 import { DEITY_LIST, DEITY_THEMES, MALA_MATERIALS } from "@/lib/deities.config";
 import type { DailyRecord, DeityThemeConfig, MalaMaterial, PracticeModeId } from "@/lib/types";
-import { triggerBeadFeedback, triggerRoundCompleteFeedback } from "@/lib/audio";
+import { primeAudio, triggerBeadFeedback, triggerRoundCompleteFeedback } from "@/lib/audio";
 import { SACRED_CHIPS, transliteratePhonetic } from "@/lib/transliterate";
 import { SanctumBackground } from "@/components/SanctumBackground";
 import { JapaCounter } from "@/components/mala/JapaCounter";
@@ -68,7 +68,7 @@ export default function SanctuaryPage() {
     } catch {}
   }, [lifetimeBeads, lifetimeMalas, historyByDate]);
 
-  const handleIncrement = useCallback(() => {
+  const handleIncrement = useCallback((options?: { silentBead?: boolean }) => {
     const today = getTodayKey();
     const key = mantraHi || mantraEn;
     const willComplete = currentBead + 1 >= targetPerRound;
@@ -95,7 +95,7 @@ export default function SanctuaryPage() {
       triggerRoundCompleteFeedback(soundEnabled);
     } else {
       setCurrentBead((b) => b + 1);
-      triggerBeadFeedback(soundEnabled);
+      if (!options?.silentBead) triggerBeadFeedback(soundEnabled);
     }
   }, [currentBead, mantraEn, mantraHi, soundEnabled, targetPerRound]);
 
@@ -153,10 +153,19 @@ export default function SanctuaryPage() {
         </button>
 
         <button
-          onClick={() => setSoundEnabled((s) => !s)}
+          onClick={() => {
+            primeAudio();
+            setSoundEnabled((s) => !s);
+          }}
           className="w-10 h-10 rounded-full border bg-black/35 flex items-center justify-center"
           style={{ borderColor: theme.palette.mandalaStroke, color: theme.palette.accentGold }}
-          title="Toggle Sound"
+          aria-pressed={soundEnabled}
+          aria-label={
+            soundEnabled
+              ? "Sound is on. Tap to mute the bead tick and the round bell."
+              : "Sound is off. Tap to hear the bead tick and the round bell."
+          }
+          title={soundEnabled ? "Mute sound" : "Turn sound on"}
         >
           {soundEnabled ? <Bell size={18} /> : <BellOff size={18} />}
         </button>
@@ -176,6 +185,7 @@ export default function SanctuaryPage() {
         {mode === "tap-bead" && (
           <MalaMode
             onIncrement={handleIncrement}
+            soundEnabled={soundEnabled}
             onHoldingChange={setMalaHolding}
             material={material}
             theme={theme}
