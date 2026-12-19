@@ -6,7 +6,8 @@ import { chromium, devices } from "playwright";
 const URL = process.argv[2] || "https://sadhna-sanctum.vercel.app/";
 
 async function readCounter(page) {
-  return Number.parseInt(await page.locator("section span.text-\\[42px\\]").innerText(), 10);
+  const text = await page.locator("section .tabular-nums").first().innerText();
+  return Number.parseInt(text, 10);
 }
 
 async function main() {

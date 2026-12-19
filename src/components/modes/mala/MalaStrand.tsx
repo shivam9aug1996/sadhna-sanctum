@@ -5,7 +5,8 @@ import type { DeityThemeConfig, MalaMaterial } from "@/lib/types";
 import { BeadVisual } from "@/components/BeadVisual";
 import { MALA_BEAD_SLOT_PX } from "./constants";
 
-const OFFSETS = [-2, -1, 0, 1, 2] as const;
+/** Three beads only — keeps the strand inside the practice pad (no overlap with dock). */
+const OFFSETS = [-1, 0, 1] as const;
 
 export function MalaStrand({
   beadIndex,
@@ -21,18 +22,9 @@ export function MalaStrand({
   pullRatio: number;
 }) {
   return (
-    <div className="relative flex flex-col items-center pointer-events-none select-none">
+    <div className="relative flex flex-col items-center pointer-events-none select-none py-2">
       <div
-        className="absolute left-1/2 top-2 bottom-2 w-[3px] -translate-x-1/2 rounded-full bg-[#F5F0E6]/50"
-        aria-hidden
-      />
-      <div
-        className="absolute left-1/2 top-1/2 w-[104px] h-[104px] -translate-x-1/2 -translate-y-1/2 rounded-full border pointer-events-none"
-        style={{
-          borderColor: theme.palette.accentGold,
-          backgroundColor: theme.palette.auraGlow,
-          transform: `translate(-50%, -50%) scale(${1 + pullRatio * 0.1})`,
-        }}
+        className="absolute left-1/2 top-4 bottom-4 w-[2px] -translate-x-1/2 rounded-full bg-gradient-to-b from-transparent via-[#F5F0E6]/55 to-transparent"
         aria-hidden
       />
 
@@ -40,19 +32,36 @@ export function MalaStrand({
         const idx = beadIndex + offset;
         const center = offset === 0;
         const sumeru = center && showSumeru;
+
         return (
           <div
             key={offset}
-            className="flex flex-col items-center justify-center"
+            className="relative flex flex-col items-center justify-center"
             style={{
               height: MALA_BEAD_SLOT_PX,
-              opacity: Math.abs(offset) === 2 ? 0.4 : center ? 1 : 0.8,
+              opacity: center ? 1 : 0.55,
+              transform: center ? "scale(1)" : "scale(0.92)",
+              transition: "opacity 200ms ease",
             }}
           >
-            <div className="w-[11px] h-[7px] rounded-full bg-[#F4EFE6] border border-[#C9BFA9] mb-1" />
+            {center && (
+              <div
+                className="absolute left-1/2 top-1/2 w-[108px] h-[108px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 pointer-events-none transition-transform duration-100"
+                style={{
+                  borderColor: theme.palette.accentGold,
+                  backgroundColor: theme.palette.auraGlow,
+                  boxShadow: `0 0 32px ${theme.palette.auraGlow}`,
+                  transform: `translate(-50%, -50%) scale(${1 + pullRatio * 0.08})`,
+                }}
+                aria-hidden
+              />
+            )}
+            {!center && (
+              <div className="w-[9px] h-[6px] rounded-full bg-[#F4EFE6]/90 border border-[#C9BFA9]/80 mb-1" />
+            )}
             <BeadVisual
               material={material}
-              size={center ? 70 : 46}
+              size={center ? 76 : 40}
               seedIndex={Math.abs(idx) + 1}
               isSumeru={sumeru}
               accentGold={theme.palette.accentGold}

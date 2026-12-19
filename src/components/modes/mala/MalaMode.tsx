@@ -132,15 +132,33 @@ export function MalaMode({
   };
 
   return (
-    <div className="relative w-full h-full flex flex-col items-center justify-center">
+    <div className="w-full h-full min-h-0 flex items-center justify-center px-6">
       <button
         type="button"
-        className="relative flex flex-col items-center justify-center w-[min(100%,240px)] h-[min(100%,420px)] border-0 bg-transparent p-0 cursor-pointer touch-none select-none"
-        style={{ touchAction: "manipulation", WebkitTapHighlightColor: "transparent" }}
-        aria-label={`Count japa on bead ${currentBead + 1} of ${targetPerRound}. Tap or pull the bead downward.`}
+        className="relative flex items-center justify-center w-full max-w-[280px] aspect-[3/4] max-h-full rounded-[28px] border border-white/[0.06] bg-black/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] overflow-hidden"
+        style={{ touchAction: "none", WebkitTapHighlightColor: "transparent" }}
+        aria-label={`Count japa. Bead ${Math.min(currentBead + 1, targetPerRound)} of ${targetPerRound}.`}
         onPointerDown={onPointerDown}
         onClick={onClick}
       >
+        {pullRatio > 0.05 && (
+          <div
+            className="absolute bottom-0 left-0 right-0 h-[3px] bg-white/10"
+            aria-hidden
+          >
+            <div
+              className="h-full transition-[width] duration-75 rounded-full"
+              style={{
+                width: `${Math.round(pullRatio * 100)}%`,
+                backgroundColor:
+                  pullRatio >= MALA_PULL_COMMIT_PX / MALA_BEAD_SLOT_PX
+                    ? theme.palette.accentGold
+                    : "rgba(255,255,255,0.35)",
+              }}
+            />
+          </div>
+        )}
+
         <div ref={strandRef} className="will-change-transform">
           <MalaStrand
             beadIndex={currentBead}
@@ -151,10 +169,6 @@ export function MalaMode({
           />
         </div>
       </button>
-
-      <p className="absolute bottom-4 text-[11px] tracking-wide text-center px-6 pointer-events-none" style={{ color: theme.palette.textMuted }}>
-        Tap bead to count · pull down fully and release for slide
-      </p>
     </div>
   );
 }

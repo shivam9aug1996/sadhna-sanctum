@@ -7,6 +7,7 @@ import type { DailyRecord, DeityThemeConfig, MalaMaterial, PracticeModeId } from
 import { triggerBeadFeedback, triggerRoundCompleteFeedback } from "@/lib/audio";
 import { SACRED_CHIPS, transliteratePhonetic } from "@/lib/transliterate";
 import { SanctumBackground } from "@/components/SanctumBackground";
+import { JapaCounter } from "@/components/mala/JapaCounter";
 import { MalaMode } from "@/components/modes/MalaMode";
 import { VoiceMode } from "@/components/modes/VoiceMode";
 import { BreathMode } from "@/components/modes/BreathMode";
@@ -117,15 +118,13 @@ export default function SanctuaryPage() {
 
   return (
     <main
-      className="relative w-full h-full flex flex-col justify-between transition-colors duration-700"
+      className="relative grid h-full w-full grid-rows-[auto_auto_1fr_auto] overflow-hidden transition-colors duration-700"
       style={{
         background: `linear-gradient(180deg, ${theme.palette.bgTop} 0%, ${theme.palette.bgBottom} 100%)`,
       }}
     >
-      <SanctumBackground theme={theme} currentBead={currentBead} targetPerRound={targetPerRound} />
-
       {/* Top Header */}
-      <header className="relative z-10 flex items-center justify-between px-4 pt-4 gap-2">
+      <header className="relative z-20 flex items-center justify-between px-4 pt-3 pb-1 gap-2 shrink-0">
         <button
           onClick={() => setRecordOpen(true)}
           className="w-10 h-10 rounded-full border bg-black/35 flex items-center justify-center text-lg"
@@ -162,23 +161,17 @@ export default function SanctuaryPage() {
         </button>
       </header>
 
-      {/* Counter Block */}
-      <section className="relative z-10 text-center mt-2">
-        <p className="text-[11px] font-bold tracking-[0.14em]" style={{ color: theme.palette.accentGold }}>
-          MALA {sessionMalas + 1} • LIFETIME {lifetimeBeads.toLocaleString("en-IN")}
-        </p>
-        <div className="flex items-baseline justify-center gap-1.5">
-          <span className="text-[42px] font-light leading-tight" style={{ color: theme.palette.textPrimary }}>
-            {currentBead}
-          </span>
-          <span className="text-lg" style={{ color: theme.palette.textMuted }}>
-            / {targetPerRound}
-          </span>
-        </div>
-      </section>
+      <JapaCounter
+        current={currentBead}
+        target={targetPerRound}
+        sessionMala={sessionMalas + 1}
+        lifetimeBeads={lifetimeBeads}
+        theme={theme}
+      />
 
-      {/* Active Mode Stage */}
-      <section className="relative z-10 flex-1 flex items-center justify-center min-h-0">
+      {/* Practice stage — clipped so beads never sit on the dock */}
+      <section className="relative z-10 min-h-0 overflow-hidden flex items-center justify-center">
+        <SanctumBackground theme={theme} currentBead={currentBead} targetPerRound={targetPerRound} />
         {mode === "tap-bead" && (
           <MalaMode
             onIncrement={handleIncrement}
@@ -195,52 +188,58 @@ export default function SanctuaryPage() {
         )}
       </section>
 
-      {/* Bottom Dock */}
-      <footer className="relative z-10 pb-4 flex flex-col gap-2.5">
-        {/* Mode Switcher */}
+      <footer
+        className="relative z-20 shrink-0 border-t border-white/[0.08] bg-[#080504]/95 backdrop-blur-xl px-3 pt-2.5 pb-[max(10px,env(safe-area-inset-bottom))] shadow-[0_-12px_40px_rgba(0,0,0,0.45)]"
+      >
         <div
-          className="self-center flex items-center p-1 rounded-full border bg-black/45 gap-1"
-          style={{ borderColor: theme.palette.mandalaStroke }}
+          className="mx-auto flex max-w-md items-center justify-between gap-1 rounded-2xl border p-1 mb-2.5"
+          style={{ borderColor: theme.palette.mandalaStroke, backgroundColor: "rgba(0,0,0,0.35)" }}
+          role="tablist"
+          aria-label="Practice mode"
         >
           {[
-            { id: "tap-bead" as const, label: "माला Mala" },
-            { id: "vachika-voice" as const, label: "वाचिक Voice" },
-            { id: "prana-breath" as const, label: "प्राण Breath" },
-            { id: "likhita-ink" as const, label: "लिखित Write" },
+            { id: "tap-bead" as const, short: "Mala", label: "माला" },
+            { id: "vachika-voice" as const, short: "Voice", label: "वाचिक" },
+            { id: "prana-breath" as const, short: "Breath", label: "प्राण" },
+            { id: "likhita-ink" as const, short: "Write", label: "लिखित" },
           ].map((m) => {
             const active = mode === m.id;
             return (
               <button
                 key={m.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => setMode(m.id)}
-                className="px-3 py-1.5 rounded-full text-[11px] font-semibold transition-colors"
+                className="flex-1 min-h-[44px] rounded-xl px-1 py-2 text-center transition-colors"
                 style={{
                   backgroundColor: active ? theme.palette.auraGlow : "transparent",
                   color: active ? theme.palette.accentGold : theme.palette.textMuted,
                 }}
               >
-                {m.label}
+                <span className="block text-[11px] font-bold leading-tight">{m.label}</span>
+                <span className="block text-[10px] opacity-80 mt-0.5">{m.short}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Deity Presets */}
-        <div className="flex overflow-x-auto no-scrollbar px-4 gap-2">
+        <div className="flex overflow-x-auto no-scrollbar gap-2 pb-0.5 -mx-1 px-1" role="list" aria-label="Ishta Devata">
           {DEITY_LIST.map((item) => {
             const active = item.id === deityId;
             return (
               <button
                 key={item.id}
+                type="button"
                 onClick={() => selectDeity(item.id)}
-                className="shrink-0 px-3.5 py-2 rounded-full border text-xs font-semibold transition-colors"
+                className="shrink-0 min-h-[40px] px-4 py-2 rounded-full border text-xs font-semibold transition-colors"
                 style={{
-                  borderColor: active ? theme.palette.accentGold : "rgba(255,255,255,0.12)",
-                  backgroundColor: active ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.35)",
+                  borderColor: active ? theme.palette.accentGold : "rgba(255,255,255,0.1)",
+                  backgroundColor: active ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.25)",
                   color: active ? theme.palette.accentGold : theme.palette.textMuted,
                 }}
               >
-                {item.nameHi} • {item.name}
+                {item.nameHi} · {item.name}
               </button>
             );
           })}
