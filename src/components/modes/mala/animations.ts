@@ -1,6 +1,11 @@
 import { MALA_BEAD_SLOT_PX } from "./constants";
 
+function releaseAnimations(el: HTMLElement) {
+  for (const anim of el.getAnimations()) anim.cancel();
+}
+
 export function applyStrandY(el: HTMLElement, y: number) {
+  releaseAnimations(el);
   el.style.transform = `translate3d(0, ${y}px, 0)`;
 }
 
@@ -15,7 +20,10 @@ export function slideStrandDown(el: HTMLElement, fromY: number): Promise<void> {
     ],
     { duration: 260, easing: "cubic-bezier(0.25, 0.9, 0.3, 1)", fill: "forwards" },
   );
-  return anim.finished.then(() => undefined);
+  return anim.finished.then(() => {
+    releaseAnimations(el);
+    el.style.transform = `translate3d(0, ${toY}px, 0)`;
+  });
 }
 
 export function snapStrandHome(el: HTMLElement, fromY: number): Promise<void> {
@@ -31,6 +39,7 @@ export function snapStrandHome(el: HTMLElement, fromY: number): Promise<void> {
     { duration: 180, easing: "ease-out", fill: "forwards" },
   );
   return anim.finished.then(() => {
-    applyStrandY(el, 0);
+    releaseAnimations(el);
+    el.style.transform = "translate3d(0, 0px, 0)";
   });
 }

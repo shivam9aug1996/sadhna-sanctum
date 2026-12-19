@@ -6,7 +6,6 @@ import { applyStrandY, slideStrandDown, snapStrandHome } from "./animations";
 import {
   MALA_BEAD_SLOT_PX,
   MALA_PULL_COMMIT_PX,
-  MALA_PULL_COMMIT_RATIO,
   MALA_PULL_RUBBER_BAND,
   MALA_TAP_MAX_MOVE_PX,
 } from "./constants";
@@ -189,11 +188,7 @@ export function MalaMode({
           />
         </div>
 
-        <div
-          ref={strandRef}
-          className="will-change-transform pt-6 pb-10"
-          style={{ transform: "translate3d(0, 0, 0)" }}
-        >
+        <div ref={strandRef} className="will-change-transform pt-6 pb-10">
           <MalaStrand
             beadIndex={currentBead}
             material={material}
