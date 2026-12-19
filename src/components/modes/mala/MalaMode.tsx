@@ -38,6 +38,7 @@ export function MalaMode({
   holdingRef.current = onHoldingChange;
 
   const [passed, setPassed] = useState(false);
+  const [pullY, setPullY] = useState(0);
   const showSumeru = currentBead + 1 >= targetPerRound;
 
   const finishHold = () => {
@@ -52,6 +53,7 @@ export function MalaMode({
     try {
       await settleStrand(el, fromY, MALA_BEAD_SLOT_PX);
       flushSync(() => {
+        setPullY(0);
         incrementRef.current();
       });
       applyStrandY(el, 0);
@@ -69,6 +71,7 @@ export function MalaMode({
       s.maxPull = Math.max(s.maxPull, down);
       const y = Math.min(down, MALA_BEAD_SLOT_PX);
       setPassed(y >= MALA_PASS_PX);
+      setPullY(y);
       if (strandRef.current) applyStrandY(strandRef.current, y);
     };
 
@@ -92,6 +95,7 @@ export function MalaMode({
         busyRef.current = true;
         try {
           await snapStrandHome(strandRef.current, y);
+          setPullY(0);
         } finally {
           busyRef.current = false;
           finishHold();
@@ -100,6 +104,7 @@ export function MalaMode({
       }
 
       if (strandRef.current) applyStrandY(strandRef.current, 0);
+      setPullY(0);
       finishHold();
     };
 
@@ -154,6 +159,7 @@ export function MalaMode({
             beadIndex={currentBead}
             material={material}
             accentGold={theme.palette.accentGold}
+            pullY={pullY}
             showSumeru={showSumeru}
           />
         </div>
