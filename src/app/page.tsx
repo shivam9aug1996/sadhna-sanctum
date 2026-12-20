@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Edit3, X } from "lucide-react";
 import { DEITY_LIST, DEITY_THEMES, MALA_MATERIALS } from "@/lib/deities.config";
 import type { DailyRecord, DeityThemeConfig, MalaMaterial, PracticeModeId } from "@/lib/types";
 import { triggerBeadHaptic, triggerRoundHaptic } from "@/lib/haptics";
-import { SACRED_CHIPS, transliteratePhonetic } from "@/lib/transliterate";
+import { SACRED_CHIPS, chantForHi, suggestMantras, transliteratePhonetic } from "@/lib/transliterate";
 import { SanctumBackground } from "@/components/SanctumBackground";
 import { JapaCounter } from "@/components/mala/JapaCounter";
 import { MalaMode } from "@/components/modes/MalaMode";
@@ -49,6 +49,10 @@ export default function SanctuaryPage() {
   // Sankalpa form state
   const [enDraft, setEnDraft] = useState(mantraEn);
   const [hiDraft, setHiDraft] = useState(mantraHi);
+  const mantraSuggestions = useMemo(
+    () => (sankalpaOpen ? suggestMantras(enDraft, deityId) : []),
+    [sankalpaOpen, enDraft, deityId],
+  );
 
   const theme: DeityThemeConfig = DEITY_THEMES[deityId] || DEITY_THEMES.shiv;
 
@@ -277,29 +281,66 @@ export default function SanctuaryPage() {
       {/* Sankalpa Modal */}
       {sankalpaOpen && (
         <div className="absolute inset-0 z-30 bg-black/80 flex items-end">
-          <div className="w-full bg-[#140C09] rounded-t-3xl border-t border-white/15 p-5 flex flex-col gap-3">
+          <div className="flex max-h-[92%] w-full flex-col gap-3 overflow-y-auto rounded-t-3xl border-t border-white/15 bg-[#140C09] p-5 pb-[max(20px,env(safe-area-inset-bottom))]">
             <div className="flex justify-between items-center">
               <h2 className="text-lg font-bold" style={{ color: theme.palette.accentGold }}>
                 Sankalpa & Mantra
               </h2>
-              <button onClick={() => setSankalpaOpen(false)} className="text-white/70">
+              <button onClick={() => setSankalpaOpen(false)} className="text-white/70" type="button">
                 <X size={20} />
               </button>
             </div>
 
-            <label className="text-[11px] text-white/60">Type in English (Auto-converts to Hindi)</label>
+            <label className="text-[11px] text-white/60" htmlFor="sankalpa-en">
+              English (a misspelled jaap line is recognized)
+            </label>
             <input
+              id="sankalpa-en"
               value={enDraft}
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="om namah shivay"
               onChange={(e) => {
                 setEnDraft(e.target.value);
                 setHiDraft(transliteratePhonetic(e.target.value));
               }}
-              className="w-full rounded-xl bg-white/10 px-3.5 py-2.5 text-sm outline-none"
+              className="w-full rounded-xl bg-white/10 px-3.5 py-2.5 text-sm outline-none placeholder:text-white/30"
             />
 
-            <label className="text-[11px] text-white/60">Devanagari Display</label>
+            {mantraSuggestions.length > 0 && (
+              <div className="flex flex-col gap-1.5" aria-label={enDraft.trim() ? "Closest jaap" : "For this devata"}>
+                <p className="text-[11px] text-white/45">{enDraft.trim() ? "Closest jaap" : "For this devata"}</p>
+                {mantraSuggestions.map((suggestion) => {
+                  const selected = hiDraft.trim() === suggestion.hi;
+                  return (
+                    <button
+                      key={suggestion.hi}
+                      type="button"
+                      onClick={() => {
+                        setEnDraft(suggestion.en);
+                        setHiDraft(suggestion.hi);
+                      }}
+                      className="rounded-xl border bg-white/5 px-3 py-2 text-left"
+                      style={{
+                        borderColor: selected ? theme.palette.accentGold : "rgba(255,255,255,0.1)",
+                      }}
+                    >
+                      <span className="block text-sm font-semibold leading-snug">{suggestion.hi}</span>
+                      <span className="block truncate text-[11px] text-white/55">{suggestion.en}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <label className="text-[11px] text-white/60" htmlFor="sankalpa-hi">
+              Devanagari
+            </label>
             <input
+              id="sankalpa-hi"
               value={hiDraft}
+              spellCheck={false}
               onChange={(e) => setHiDraft(e.target.value)}
               className="w-full rounded-xl bg-white/10 px-3.5 py-2.5 text-base font-bold outline-none"
             />
@@ -333,9 +374,13 @@ export default function SanctuaryPage() {
             </div>
 
             <button
+              type="button"
               onClick={() => {
-                setMantraEn(enDraft.trim() || hiDraft.trim());
-                setMantraHi(hiDraft.trim() || enDraft.trim());
+                const hi = hiDraft.trim();
+                const en = enDraft.trim();
+                const known = chantForHi(hi);
+                setMantraHi(known?.hi || hi || en);
+                setMantraEn(known?.en || en || hi);
                 setSankalpaOpen(false);
               }}
               className="w-full py-3 rounded-xl font-bold text-sm mt-2"
