@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Edit3, X } from "lucide-react";
 import { DEITY_LIST, DEITY_THEMES, MALA_MATERIALS } from "@/lib/deities.config";
 import type { DailyRecord, DeityThemeConfig, MalaMaterial, PracticeModeId } from "@/lib/types";
@@ -14,6 +14,8 @@ import { BreathMode } from "@/components/modes/BreathMode";
 import { WriteMode } from "@/components/modes/WriteMode";
 
 const STORAGE_KEY = "sadhana_sanctum_nextjs_v1";
+const WAKE_AFTER_MS = 2000;
+const WAKE_LINE_MS = 800;
 
 interface SavedData {
   lifetimeBeads: number;
@@ -34,6 +36,8 @@ export default function SanctuaryPage() {
   const [sessionMalas, setSessionMalas] = useState(0);
   const [roundDone, setRoundDone] = useState(false);
   const [malaHolding, setMalaHolding] = useState(false);
+  const [wakeLine, setWakeLine] = useState(false);
+  const hiddenAtRef = useRef<number | null>(null);
 
   const [sankalpaOpen, setSankalpaOpen] = useState(false);
   const [recordOpen, setRecordOpen] = useState(false);
@@ -47,6 +51,27 @@ export default function SanctuaryPage() {
   const [hiDraft, setHiDraft] = useState(mantraHi);
 
   const theme: DeityThemeConfig = DEITY_THEMES[deityId] || DEITY_THEMES.shiv;
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenAtRef.current = Date.now();
+        return;
+      }
+      const hiddenAt = hiddenAtRef.current;
+      hiddenAtRef.current = null;
+      if (hiddenAt == null || Date.now() - hiddenAt < WAKE_AFTER_MS) return;
+      setWakeLine(true);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
+  useEffect(() => {
+    if (!wakeLine) return;
+    const id = window.setTimeout(() => setWakeLine(false), WAKE_LINE_MS);
+    return () => window.clearTimeout(id);
+  }, [wakeLine]);
 
   useEffect(() => {
     try {
@@ -123,6 +148,12 @@ export default function SanctuaryPage() {
         background: `linear-gradient(180deg, ${theme.palette.bgTop} 0%, ${theme.palette.bgBottom} 100%)`,
       }}
     >
+      {wakeLine && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-40 h-0.5" aria-hidden>
+          <div className="wake-line h-full w-full" style={{ backgroundColor: theme.palette.accentGold }} />
+        </div>
+      )}
+
       {/* Top Header */}
       <header className="relative z-20 flex min-w-0 items-center justify-between gap-2 px-4 pt-3 pb-1">
         <button

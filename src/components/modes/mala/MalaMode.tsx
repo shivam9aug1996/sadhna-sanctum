@@ -93,6 +93,23 @@ export function MalaMode({
   };
 
   useEffect(() => {
+    const wakeStrand = () => {
+      if (document.visibilityState !== "visible") return;
+      const el = strandRef.current;
+      if (!el) return;
+      const current = el.style.transform;
+      el.style.transform = current || "translate3d(0, 0px, 0)";
+      void el.getBoundingClientRect();
+      for (const node of el.querySelectorAll("svg")) void node.getBoundingClientRect();
+      window.requestAnimationFrame(() => {
+        if (strandRef.current) strandRef.current.style.transform = current || "translate3d(0, 0px, 0)";
+      });
+    };
+    document.addEventListener("visibilitychange", wakeStrand);
+    return () => document.removeEventListener("visibilitychange", wakeStrand);
+  }, []);
+
+  useEffect(() => {
     const onMove = (e: PointerEvent) => {
       const s = sessionRef.current;
       if (!s || busyRef.current || e.pointerId !== s.pointerId) return;
