@@ -16,22 +16,28 @@ export function WriteMode({
   const drawingRef = useRef(false);
   const [hasInk, setHasInk] = useState(false);
 
-  const getPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  const canvasPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = e.currentTarget;
+    const rect = canvas.getBoundingClientRect();
+    const scale = rect.width > 0 ? canvas.width / rect.width : 1;
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+      y: ((e.clientY - rect.top) / rect.height) * canvas.height,
+      scale,
+    };
   };
 
   const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const ctx = canvasRef.current?.getContext("2d");
     if (!ctx) return;
-    const { x, y } = getPos(e);
+    const { x, y, scale } = canvasPoint(e);
     drawingRef.current = true;
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.strokeStyle = theme.palette.accentGold;
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 4 * scale;
     ctx.lineCap = "round";
-    ctx.shadowBlur = 10;
+    ctx.shadowBlur = 10 * scale;
     ctx.shadowColor = theme.palette.accentGold;
   };
 
@@ -39,7 +45,7 @@ export function WriteMode({
     if (!drawingRef.current) return;
     const ctx = canvasRef.current?.getContext("2d");
     if (!ctx) return;
-    const { x, y } = getPos(e);
+    const { x, y } = canvasPoint(e);
     ctx.lineTo(x, y);
     ctx.stroke();
     setHasInk(true);
@@ -58,9 +64,9 @@ export function WriteMode({
   };
 
   return (
-    <div className="flex flex-col items-center justify-center w-full px-6 gap-4">
+    <div className="flex h-full min-h-0 w-full flex-col items-center px-6 py-2">
       <div
-        className="relative w-full max-w-[340px] h-[240px] rounded-2xl border bg-black/40 overflow-hidden"
+        className="relative min-h-[200px] w-full max-w-[340px] flex-1 overflow-hidden rounded-2xl border bg-black/40"
         style={{ borderColor: theme.palette.mandalaStroke }}
       >
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-15 text-3xl font-bold select-none">
@@ -68,20 +74,20 @@ export function WriteMode({
         </div>
         <canvas
           ref={canvasRef}
-          width={340}
-          height={240}
+          width={680}
+          height={960}
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={onUp}
           onPointerLeave={onUp}
-          className="relative z-10 w-full h-full touch-none cursor-crosshair"
+          className="relative z-10 h-full w-full touch-none cursor-crosshair"
         />
       </div>
 
       <button
         disabled={!hasInk}
         onClick={offerInk}
-        className="px-6 py-2.5 rounded-full text-sm font-bold disabled:opacity-35 transition-opacity"
+        className="mt-4 shrink-0 rounded-full px-6 py-2.5 text-sm font-bold transition-opacity disabled:opacity-35"
         style={{ backgroundColor: theme.palette.accentGold, color: "#140A04" }}
       >
         Offer Mantra (+1)

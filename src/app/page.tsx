@@ -37,6 +37,7 @@ export default function SanctuaryPage() {
   const [roundDone, setRoundDone] = useState(false);
   const [malaHolding, setMalaHolding] = useState(false);
   const [wakeLine, setWakeLine] = useState(false);
+  const [dockRevealed, setDockRevealed] = useState(false);
   const hiddenAtRef = useRef<number | null>(null);
 
   const [sankalpaOpen, setSankalpaOpen] = useState(false);
@@ -120,6 +121,7 @@ export default function SanctuaryPage() {
       setSessionMalas((m) => m + 1);
       setLifetimeMalas((m) => m + 1);
       setRoundDone(true);
+      setDockRevealed(false);
       triggerRoundHaptic();
     } else {
       setCurrentBead((b) => b + 1);
@@ -135,7 +137,12 @@ export default function SanctuaryPage() {
     setMantraEn(d.defaultMantraEn);
     setTargetPerRound(d.defaultTarget);
     setCurrentBead(0);
+    setRoundDone(false);
+    setDockRevealed(false);
   };
+
+  const inPractice = currentBead > 0 || roundDone;
+  const quiet = inPractice && !dockRevealed;
 
   const todayStats = historyByDate[getTodayKey()];
   const mantraTotals: Record<string, number> = {};
@@ -159,34 +166,46 @@ export default function SanctuaryPage() {
       )}
 
       {/* Top Header */}
-      <header className="relative z-20 flex min-w-0 items-center justify-between gap-2 px-4 pt-3 pb-1">
-        <button
-          onClick={() => setRecordOpen(true)}
-          className="w-10 h-10 rounded-full border bg-black/35 flex items-center justify-center text-lg"
-          style={{ borderColor: theme.palette.mandalaStroke }}
-          title="Sadhana Record"
-        >
-          🪷
-        </button>
+      <header
+        className={`relative z-20 flex min-w-0 items-center gap-2 px-4 pt-3 pb-1 ${quiet ? "justify-center" : "justify-between"}`}
+      >
+        {!quiet && (
+          <button
+            type="button"
+            onClick={() => setRecordOpen(true)}
+            className="w-10 h-10 rounded-full border bg-black/35 flex items-center justify-center text-lg"
+            style={{ borderColor: theme.palette.mandalaStroke }}
+            title="Sadhana Record"
+          >
+            🪷
+          </button>
+        )}
 
         <button
+          type="button"
           onClick={() => {
             setEnDraft(mantraEn);
             setHiDraft(mantraHi);
             setSankalpaOpen(true);
           }}
-          className="flex-1 px-4 py-2 rounded-full border bg-black/40 flex flex-col items-center min-w-0"
-          style={{ borderColor: theme.palette.mandalaStroke }}
+          aria-label="Edit sankalpa"
+          className={`flex min-w-0 flex-col items-center bg-black/40 ${quiet ? "max-w-full rounded-full px-5 py-1.5" : "flex-1 rounded-full border px-4 py-2"}`}
+          style={{ borderColor: theme.palette.mandalaStroke, borderWidth: quiet ? 0 : 1 }}
         >
-          <span className="text-base font-bold truncate max-w-full" style={{ color: theme.palette.textPrimary }}>
+          <span
+            className={`max-w-full truncate font-bold ${quiet ? "text-lg" : "text-base"}`}
+            style={{ color: theme.palette.textPrimary }}
+          >
             {mantraHi}
           </span>
-          <span className="text-[11px] flex items-center gap-1 truncate" style={{ color: theme.palette.textMuted }}>
-            {mantraEn} <Edit3 size={10} />
-          </span>
+          {!quiet && (
+            <span className="text-[11px] flex items-center gap-1 truncate" style={{ color: theme.palette.textMuted }}>
+              {mantraEn} <Edit3 size={10} />
+            </span>
+          )}
         </button>
 
-        <div className="w-10 shrink-0" aria-hidden />
+        {!quiet && <div className="w-10 shrink-0" aria-hidden />}
       </header>
 
       <JapaCounter
@@ -195,6 +214,7 @@ export default function SanctuaryPage() {
         sessionMala={sessionMalas + 1}
         lifetimeBeads={lifetimeBeads}
         theme={theme}
+        quiet={quiet}
       />
 
       {/* Practice stage — clipped so beads never sit on the dock */}
@@ -218,11 +238,24 @@ export default function SanctuaryPage() {
       </section>
 
       <footer
-        className="relative z-20 min-w-0 border-t border-white/[0.08] bg-[#080504]/95 px-3 pt-2.5 pb-[max(10px,env(safe-area-inset-bottom))] backdrop-blur-xl shadow-[0_-12px_40px_rgba(0,0,0,0.45)]"
+        className={`relative z-20 min-w-0 px-3 pb-[max(6px,env(safe-area-inset-bottom))] ${quiet ? "bg-transparent pt-0" : "border-t border-white/[0.08] bg-[#080504]/95 pt-2.5 shadow-[0_-12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl"}`}
         style={{
           pointerEvents: mode === "tap-bead" && malaHolding ? "none" : "auto",
         }}
       >
+        {inPractice && (
+          <button
+            type="button"
+            aria-label={quiet ? "Show methods" : "Hide methods"}
+            aria-expanded={!quiet}
+            onClick={() => setDockRevealed((open) => !open)}
+            className="mx-auto flex h-8 w-full items-center justify-center"
+          >
+            <span className="h-[3px] w-10 rounded-full" style={{ backgroundColor: theme.palette.accentGold }} />
+          </button>
+        )}
+        <div className={`dock-panel ${quiet ? "" : "open"}`}>
+          <div className="dock-panel-inner" inert={quiet}>
         <div
           className="mb-2.5 flex min-w-0 items-center gap-1 rounded-2xl border p-1"
           style={{ borderColor: theme.palette.mandalaStroke, backgroundColor: "rgba(0,0,0,0.35)" }}
@@ -275,6 +308,8 @@ export default function SanctuaryPage() {
               </button>
             );
           })}
+        </div>
+          </div>
         </div>
       </footer>
 

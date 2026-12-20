@@ -43,6 +43,21 @@ textarea {
   animation: wake-line 800ms ease-out forwards;
 }
 
+.dock-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 460ms ease;
+}
+
+.dock-panel.open {
+  grid-template-rows: 1fr;
+}
+
+.dock-panel-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

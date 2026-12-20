@@ -209,7 +209,7 @@ export function MalaMode({
       <button
         ref={padRef}
         type="button"
-        className="relative flex h-full max-h-[420px] w-full max-w-[260px] select-none items-center justify-center border-0 bg-transparent p-0"
+        className="relative flex h-full w-full max-w-[260px] select-none items-center justify-center border-0 bg-transparent p-0"
         style={{ touchAction: "none", WebkitTapHighlightColor: "transparent", WebkitTouchCallout: "none", WebkitUserSelect: "none" }}
         onContextMenu={(e) => e.preventDefault()}
         aria-label={`Count japa. Draw the center bead down past the mark. Bead ${Math.min(currentBead + 1, targetPerRound)} of ${targetPerRound}.`}
