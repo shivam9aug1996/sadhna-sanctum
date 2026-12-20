@@ -61,7 +61,7 @@ export function VoiceMode({
       };
       loop();
     } catch {
-      alert("Microphone access denied. You can use the Simulate Chant button below.");
+      alert("Microphone access was not allowed. You can continue with Mala, Breath, or Write.");
     }
   };
 
@@ -95,13 +95,6 @@ export function VoiceMode({
         </p>
       </div>
 
-      <button
-        onClick={onIncrement}
-        className="px-5 py-2.5 rounded-full text-xs font-semibold border border-white/15 bg-white/5 hover:bg-white/10"
-        style={{ color: theme.palette.accentGold }}
-      >
-        Simulate Chant (+1)
-      </button>
     </div>
   );
 }
