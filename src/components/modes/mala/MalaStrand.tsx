@@ -5,8 +5,8 @@ import type { MalaMaterial } from "@/lib/types";
 import { BeadVisual } from "@/components/BeadVisual";
 import { MALA_BEAD_SLOT_PX } from "./constants";
 
-/** Above the mark is the next bead. Below it is the one just counted. */
-const OFFSETS = [-2, -1, 0, 1] as const;
+/** Two spare beads stay above the visible top so the next one is already on the string. */
+const OFFSETS = [-4, -3, -2, -1, 0, 1] as const;
 
 export function MalaStrand({
   beadIndex,
@@ -22,7 +22,10 @@ export function MalaStrand({
   showSumeru: boolean;
 }) {
   return (
-    <div className="relative flex flex-col items-center pointer-events-none select-none">
+    <div
+      className="relative flex flex-col items-center pointer-events-none select-none"
+      style={{ transform: `translateY(-${MALA_BEAD_SLOT_PX}px)` }}
+    >
       <div
         className="absolute left-1/2 top-3 bottom-3 w-[2px] -translate-x-1/2 rounded-full bg-[#F5F0E6]/45"
         aria-hidden
