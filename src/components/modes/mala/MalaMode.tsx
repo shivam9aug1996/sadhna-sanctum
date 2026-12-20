@@ -39,13 +39,38 @@ export function MalaMode({
   incrementRef.current = onIncrement;
   holdingRef.current = onHoldingChange;
 
-  const [passed, setPassed] = useState(false);
+  const [glow, setGlow] = useState(false);
   const [pullY, setPullY] = useState(0);
+  const glowRef = useRef(false);
+  const glowTimer = useRef<number | null>(null);
   const showSumeru = currentBead + 1 >= targetPerRound;
 
-  const finishHold = () => {
+  const clearGlowTimer = () => {
+    if (glowTimer.current != null) {
+      window.clearTimeout(glowTimer.current);
+      glowTimer.current = null;
+    }
+  };
+
+  const setRing = (on: boolean) => {
+    glowRef.current = on;
+    setGlow(on);
+  };
+
+  /** Keep the ring lit, then let it fade. A new pull cancels this. */
+  const fadeRing = () => {
+    clearGlowTimer();
+    if (!glowRef.current) return;
+    glowTimer.current = window.setTimeout(() => {
+      glowTimer.current = null;
+      setRing(false);
+    }, 280);
+  };
+
+  const finishHold = (counted = false) => {
     holdingRef.current?.(false);
-    setPassed(false);
+    if (counted) setRing(true);
+    fadeRing();
   };
 
   const seatBead = async (fromY: number) => {
@@ -63,7 +88,7 @@ export function MalaMode({
       applyStrandY(el, 0);
     } finally {
       busyRef.current = false;
-      finishHold();
+      finishHold(true);
     }
   };
 
@@ -81,7 +106,10 @@ export function MalaMode({
         triggerKnotHaptic();
       }
       if (!crossed) s.knocked = false;
-      setPassed(crossed);
+      if (crossed) {
+        clearGlowTimer();
+        setRing(true);
+      }
       setPullY(y);
       if (strandRef.current) applyStrandY(strandRef.current, y);
     };
@@ -131,6 +159,7 @@ export function MalaMode({
     document.addEventListener("selectstart", blockSelect);
     document.addEventListener("contextmenu", blockSelect);
     return () => {
+      clearGlowTimer();
       document.removeEventListener("pointermove", onMove, true);
       document.removeEventListener("pointerup", onEnd, true);
       document.removeEventListener("pointercancel", onEnd, true);
@@ -148,7 +177,7 @@ export function MalaMode({
       maxPull: 0,
       knocked: false,
     };
-    setPassed(false);
+    clearGlowTimer();
     holdingRef.current?.(true);
     if (strandRef.current) applyStrandY(strandRef.current, 0);
     try {
@@ -170,11 +199,11 @@ export function MalaMode({
         onPointerDown={onPointerDown}
       >
         <div
-          className="pointer-events-none absolute left-1/2 h-[92px] w-[92px] -translate-x-1/2 -translate-y-1/2 rounded-full border transition-colors duration-150"
+          className="pointer-events-none absolute left-1/2 h-[92px] w-[92px] -translate-x-1/2 -translate-y-1/2 rounded-full border transition-[border-color,box-shadow] duration-300 ease-out"
           style={{
             top: `calc(50% + ${MALA_BEAD_SLOT_PX / 2 + 8}px)`,
-            borderColor: passed ? theme.palette.accentGold : "rgba(255,246,232,0.28)",
-            boxShadow: passed ? `0 0 24px ${theme.palette.auraGlow}` : "none",
+            borderColor: glow ? theme.palette.accentGold : "rgba(255,246,232,0.28)",
+            boxShadow: glow ? `0 0 24px ${theme.palette.auraGlow}` : "0 0 0px transparent",
           }}
           aria-hidden
         />
